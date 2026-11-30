@@ -237,9 +237,14 @@ internal class InboxBridgeImpl : InboxBridge {
         return
       }
 
+    // getString throws on a non-string entry, so check the type first
     val ids =
       List(messageIds.size()) { index ->
-        messageIds.getString(index) ?: run {
+        val id =
+          messageIds
+            .takeIf { it.getType(index) == ReadableType.String }
+            ?.getString(index)
+        id ?: run {
           promise.reject(
             InboxErrorCode.STORAGE_FAILURE,
             "Inbox message ID at index $index is not a string",

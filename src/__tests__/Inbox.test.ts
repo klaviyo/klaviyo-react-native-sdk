@@ -568,6 +568,20 @@ describe('validateInboxIdsUpdate', () => {
   ])('rejects a list containing %s', (_label, ids) => {
     expect(validateInboxIdsUpdate('read', ids)).toContain('messageIds');
   });
+
+  it('rejects a sparse list, whose holes would reach native as undefined', () => {
+    const ids = new Array<string>(2);
+    ids[0] = 'a';
+
+    expect(validateInboxIdsUpdate('read', ids)).toContain('messageIds');
+  });
+
+  it('rejects a list that has a hole in the middle', () => {
+    // eslint-disable-next-line no-sparse-arrays
+    expect(validateInboxIdsUpdate('read', ['a', , 'b'])).toContain(
+      'messageIds'
+    );
+  });
 });
 
 describe('validateInboxFilterUpdate', () => {

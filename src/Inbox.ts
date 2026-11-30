@@ -708,8 +708,12 @@ export function validateInboxIdsUpdate(
     return 'Inbox messageIds must be an array of non-empty strings';
   }
 
-  if (!messageIds.every(isNonEmptyString)) {
-    return 'Inbox messageIds must contain only non-empty strings';
+  // Index by position: `every` skips the holes in a sparse array, which would then reach native
+  // as `undefined`.
+  for (let index = 0; index < messageIds.length; index++) {
+    if (!isNonEmptyString(messageIds[index])) {
+      return 'Inbox messageIds must contain only non-empty strings';
+    }
   }
 
   return null;

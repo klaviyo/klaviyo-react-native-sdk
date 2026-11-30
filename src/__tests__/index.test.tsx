@@ -2020,6 +2020,7 @@ describe('Klaviyo SDK', () => {
         ['IDs that are not an array', 'read', 'a'],
         ['IDs that contain a non-string', 'read', ['a', 1]],
         ['IDs that contain an empty string', 'read', ['a', '']],
+        ['IDs that are a sparse array', 'read', new Array<string>(2)],
       ])(
         'throws a TypeError for %s, before anything crosses the bridge',
         async (_label, state, ids) => {
