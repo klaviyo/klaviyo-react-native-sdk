@@ -53,6 +53,13 @@
     - [Setup](#setup-2)
     - [Unregistering from Geofencing](#unregistering-from-geofencing)
   - [Mobile Inbox](#mobile-inbox)
+    - [Prerequisites](#prerequisites-3)
+    - [Module Configuration](#module-configuration-2)
+    - [Setup](#setup-3)
+    - [Fetching Messages](#fetching-messages)
+    - [Updating Message State](#updating-message-state)
+    - [Observing Changes](#observing-changes)
+    - [Tracking Clicks](#tracking-clicks)
   - [SDK Logging](#sdk-logging)
   - [Troubleshooting](#troubleshooting)
   - [Contributing](#contributing)
@@ -935,6 +942,20 @@ After unregistering, the SDK will stop monitoring geofences and will no longer r
 
 ## Mobile Inbox
 
+> Mobile Inbox is available in SDK version 2.8.0 and higher. It requires the native
+> [iOS 5.7.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.7.0) and
+> [Android 4.7.0](https://github.com/klaviyo/klaviyo-android-sdk/releases/tag/4.7.0) SDKs, or newer.
+
+Mobile Inbox keeps the Klaviyo push notifications delivered to a device in an on-device inbox, so your app can show them in its own UI after the notification has left the notification center. The native SDKs capture and store each push (up to 100 messages per company, newest kept) and track read and archived state. The React Native SDK exposes that store to JavaScript. It does not provide inbox UI, and it does not open a message's destination for you.
+
+### Prerequisites
+
+Capture happens natively, because JavaScript cannot run while a push is being delivered. Begin by reviewing the Mobile Inbox
+setup in the README from each native Klaviyo SDK:
+
+- [Android](https://github.com/klaviyo/klaviyo-android-sdk?tab=readme-ov-file#mobile-inbox)
+- [iOS](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox)
+
 ### Module Configuration
 
 Unlike In-App Forms and Geofencing, the Mobile Inbox module is **not** included by default. Opt in on each platform you ship:
@@ -955,7 +976,95 @@ klaviyoIncludeInbox=true
 
 If the module is not included, inbox calls log an error and reject with an `InboxError` whose code is `INBOX_UNAVAILABLE`. `Klaviyo.subscribe` is the exception: it logs the error and returns a no-op unsubscribe function.
 
-> **Note:** The native Inbox modules are not yet released, so a build that opts in needs native Android and iOS SDK versions that contain them.
+### Setup
+
+After opting in, the only remaining step is on iOS, where capture runs in your Notification Service Extension. Android needs nothing further: the module captures Klaviyo pushes at app launch, without a register call.
+
+**iOS** — Set up the Notification Service Extension and App Group as described in the [native iOS README](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox), then add the `KlaviyoInboxExtension` pod to your extension target and capture each push before your other work:
+
+```swift
+import KlaviyoInboxExtension
+
+// In your extension's didReceive, before calling the content handler
+await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
+```
+
+For a runnable reference, see the example app's [NotificationService.swift](example/ios/KlaviyoReactNativeSdkExampleExtension/NotificationService.swift).
+
+> **Note:** Capture is best-effort. A push is not captured when notifications are not allowed for your app, when the iOS App Group is missing or misconfigured, or when the store write takes longer than one second. The notification is still delivered.
+
+### Fetching Messages
+
+`Klaviyo.fetchPage()` returns one page of messages, newest first. By default a page holds unarchived messages, read or unread. Set the page size (1-100, default 20) or filter by read and archived state, and pass `nextCursor` from one page into the next call to keep paging. `Klaviyo.fetchUnreadCount()` returns the count of unread, unarchived messages, which is what an inbox badge might show.
+
+```typescript
+import { Klaviyo } from 'klaviyo-react-native-sdk';
+
+// First page of active messages, then the next one
+const page = await Klaviyo.fetchPage({ pageSize: 20 });
+if (page.nextCursor) {
+  const nextPage = await Klaviyo.fetchPage({ cursor: page.nextCursor });
+}
+
+const unread = await Klaviyo.fetchUnreadCount();
+```
+
+Reads cover the company the SDK was initialized with, so they return empty results until `Klaviyo.initialize` has run. A failure rejects with an `InboxError` carrying a stable `InboxErrorCode`.
+
+### Updating Message State
+
+Read and archived state are independent, and are stored on the device only. Use `updateMessageState` for one message, `updateMessageStatesByIds` for a list, or `updateMessageStates` with an `InboxFilter` to change many at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
+
+```typescript
+import {
+  Klaviyo,
+  InboxFilter,
+  InboxReadFilter,
+  InboxArchiveFilter,
+} from 'klaviyo-react-native-sdk';
+
+// One message
+await Klaviyo.updateMessageState(message.id, 'read');
+
+// Archive every active message
+await Klaviyo.updateMessageStates(
+  'archived',
+  InboxFilter.where(InboxReadFilter.All, InboxArchiveFilter.Active)
+);
+
+// Mark every unread message as read
+await Klaviyo.updateMessageStates(
+  'read',
+  InboxFilter.where(InboxReadFilter.Unread, InboxArchiveFilter.Active)
+);
+```
+
+`Klaviyo.resetProfile()` clears the inbox (see [Reset Profile](#reset-profile)). `Klaviyo.clearAll()` removes the current company's messages without resetting the profile.
+
+### Observing Changes
+
+`Klaviyo.subscribe` calls your handler when a push is captured, a message's state changes, or messages are cleared. The event carries no data: fetch the page you are showing again. It returns a function that removes the handler. Changes that happen while the app is suspended are not replayed, so also fetch on launch and when the app returns to the foreground.
+
+```typescript
+const unsubscribe = Klaviyo.subscribe(() => {
+  // Fetch again here
+});
+
+// Later, e.g. when the screen unmounts
+unsubscribe();
+```
+
+### Tracking Clicks
+
+When the user taps a message, or one of the buttons your UI shows for it (built from `message.actions`), call `Klaviyo.trackMessageClick`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also update message state where it fits your UI.
+
+```typescript
+// The user tapped the message
+await Klaviyo.trackMessageClick(message.id);
+
+// The user tapped one of its buttons
+await Klaviyo.trackMessageClick(message.id, { actionId: action.id });
+```
 
 ## SDK Logging
 
