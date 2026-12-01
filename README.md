@@ -230,9 +230,12 @@ Either way, the native SDKs will group and batch API calls to improve performanc
 
 ### Reset Profile
 
-To start a _new_ profile altogether (e.g. if a user logs out), either call `Klaviyo.resetProfile()`
-to clear the currently tracked profile identifiers (e.g. on logout), or use `Klaviyo.setProfile(profile)`
-to overwrite it with a new profile object.
+Call `Klaviyo.resetProfile()` when a user logs out or before switching users on a shared device.
+This clears the current profile identifiers and, if the [Mobile Inbox](#mobile-inbox) module is included,
+clears the on-device inbox for every company. Use `Klaviyo.setProfile(profile)` to update or replace
+identifiers. If your app provides JWTs for [Personalized Forms Authentication](#personalized-forms-authentication),
+resetting or replacing the profile invalidates the cached JWT. The SDK requests a fresh token when needed
+for an identified profile.
 
 ```typescript
 import { Klaviyo } from 'klaviyo-react-native-sdk';
