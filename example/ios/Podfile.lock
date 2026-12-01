@@ -60,6 +60,7 @@ PODS:
   - hermes-engine/Pre-built (250829098.0.17)
   - klaviyo-react-native-sdk (2.8.0):
     - KlaviyoForms
+    - KlaviyoInbox
     - KlaviyoLocation
     - KlaviyoSwift
     - React-Core
@@ -67,12 +68,23 @@ PODS:
     - AnyCodable-FlightSchool
   - KlaviyoForms (5.7.0):
     - KlaviyoCore (~> 5.7.0)
+    - KlaviyoFoundation (~> 5.7.0)
+  - KlaviyoFoundation (5.7.0)
+  - KlaviyoInbox (5.7.0):
+    - KlaviyoCore (~> 5.7.0)
+    - KlaviyoInboxCore (~> 5.7.0)
+  - KlaviyoInboxCore (5.7.0):
+    - KlaviyoFoundation (~> 5.7.0)
+  - KlaviyoInboxExtension (5.7.0):
+    - KlaviyoInboxCore (~> 5.7.0)
   - KlaviyoLocation (5.7.0):
     - KlaviyoSwift (~> 5.7.0)
   - KlaviyoSwift (5.7.0):
     - AnyCodable-FlightSchool
     - KlaviyoCore (~> 5.7.0)
-  - KlaviyoSwiftExtension (5.7.0)
+    - KlaviyoFoundation (~> 5.7.0)
+  - KlaviyoSwiftExtension (5.7.0):
+    - KlaviyoFoundation (~> 5.7.0)
   - nanopb (3.30910.0):
     - nanopb/decode (= 3.30910.0)
     - nanopb/encode (= 3.30910.0)
@@ -1992,11 +2004,15 @@ DEPENDENCIES:
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - klaviyo-react-native-sdk (from `../..`)
-  - KlaviyoCore (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoForms (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoLocation (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoSwift (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoSwiftExtension (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
+  - KlaviyoCore (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoForms (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoFoundation (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoInbox (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoInboxCore (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoInboxExtension (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoLocation (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoSwift (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
+  - KlaviyoSwiftExtension (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `feat/mobile-inbox`)
   - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
   - RCTRequired (from `../node_modules/react-native/Libraries/Required`)
   - RCTSwiftUI (from `../node_modules/react-native/ReactApple/RCTSwiftUI`)
@@ -2100,19 +2116,31 @@ EXTERNAL SOURCES:
   klaviyo-react-native-sdk:
     :path: "../.."
   KlaviyoCore:
-    :branch: rel/5.7.0
+    :branch: feat/mobile-inbox
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoForms:
-    :branch: rel/5.7.0
+    :branch: feat/mobile-inbox
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoFoundation:
+    :branch: feat/mobile-inbox
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoInbox:
+    :branch: feat/mobile-inbox
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoInboxCore:
+    :branch: feat/mobile-inbox
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoInboxExtension:
+    :branch: feat/mobile-inbox
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoLocation:
-    :branch: rel/5.7.0
+    :branch: feat/mobile-inbox
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwift:
-    :branch: rel/5.7.0
+    :branch: feat/mobile-inbox
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwiftExtension:
-    :branch: rel/5.7.0
+    :branch: feat/mobile-inbox
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   RCTDeprecation:
     :path: "../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation"
@@ -2273,19 +2301,31 @@ EXTERNAL SOURCES:
 
 CHECKOUT OPTIONS:
   KlaviyoCore:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoForms:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoFoundation:
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoInbox:
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoInboxCore:
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
+  KlaviyoInboxExtension:
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoLocation:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwift:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwiftExtension:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
 
 SPEC CHECKSUMS:
@@ -2300,12 +2340,16 @@ SPEC CHECKSUMS:
   GoogleDataTransport: aae35b7ea0c09004c3797d53c8c41f66f219d6a7
   GoogleUtilities: 00c88b9a86066ef77f0da2fab05f65d7768ed8e1
   hermes-engine: 63c5db7d529c36335fada6582fd293ae2a105d77
-  klaviyo-react-native-sdk: 6d6af199551ba4e52c4c1576ded6a13ebb36392a
+  klaviyo-react-native-sdk: c74cb4ad34e3b38b96dfd20081b5aecd43a19db0
   KlaviyoCore: 8e3dbde57ac89c41e7c901e67f484fbf392daf3d
-  KlaviyoForms: 9b990f6643740f1cce79c647da2776e42d9a0840
+  KlaviyoForms: 81167da1a522c43aae5795072015d20d45b949cb
+  KlaviyoFoundation: 11a6fa8339f9ca32d50a8b5f1d1f6725ea395988
+  KlaviyoInbox: dd08e55aaa5a1abd00e3b5fa4ee7a35ec21b2cf7
+  KlaviyoInboxCore: e824609cc41da4a8da280e2a4a8b2653a26ecaef
+  KlaviyoInboxExtension: c9759909b231950473d37d5445070ab8232d9b9e
   KlaviyoLocation: 8c284208af7f83773aafc2d09741290dd5b768b9
-  KlaviyoSwift: b91fccf35873e680c66f3213229ecbfe81c03552
-  KlaviyoSwiftExtension: 494cb231101f6fc1ed30e802bef519578fecf0b0
+  KlaviyoSwift: 4bec88f3658a2d75e9711f1b3ae72f14f6d53bbf
+  KlaviyoSwiftExtension: d941692dcc3b9aeb50bdc549552ed47d42ce5097
   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
   PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
   RCTDeprecation: 5268fe9d45036e52deb765d242297f1011e17333
@@ -2387,6 +2431,6 @@ SPEC CHECKSUMS:
   RNScreens: d0b84395f70841b48de7af26e45704ed4a24c62e
   Yoga: 9690ea6ce9c77aee633f4815cc42202c701edbd8
 
-PODFILE CHECKSUM: d81df89ebc370133813c3a84fa602500185d4c80
+PODFILE CHECKSUM: 2fe9a83968ebd298d80ea208a377352dfae6b16f
 
 COCOAPODS: 1.16.2

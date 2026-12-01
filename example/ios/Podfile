@@ -1,6 +1,7 @@
-# Set environment variables to opt in or out of KlaviyoForms and KlaviyoLocation pods
+# Set environment variables to opt in or out of KlaviyoForms, KlaviyoLocation and KlaviyoInbox pods
 ENV['KLAVIYO_INCLUDE_FORMS'] = 'true'
 ENV['KLAVIYO_INCLUDE_LOCATION'] = 'true'
+ENV['KLAVIYO_INCLUDE_INBOX'] = 'true'
 
 # Build React-Core from source rather than using the prebuilt binary.
 #
@@ -62,10 +63,13 @@ target 'KlaviyoReactNativeSdkExample' do
   use_frameworks! :linkage => :static
 
   # Insert override klaviyo-swift-sdk pods below this line when needed
-  pod 'KlaviyoCore', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'rel/5.7.0'
-  pod 'KlaviyoSwift', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'rel/5.7.0'
-  pod 'KlaviyoForms', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'rel/5.7.0'
-  pod 'KlaviyoLocation', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'rel/5.7.0'
+  pod 'KlaviyoCore', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoSwift', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoForms', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoLocation', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoFoundation', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoInboxCore', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoInbox', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
 
   # Setup permissions for react-native-permissions
   setup_permissions([
@@ -96,6 +100,9 @@ end
 target 'KlaviyoReactNativeSdkExampleExtension' do
   use_frameworks! :linkage => :static
   # Insert override klaviyo-swift-sdk extension pod below this line when needed
-  pod 'KlaviyoSwiftExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'rel/5.7.0'
+  pod 'KlaviyoSwiftExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoFoundation', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoInboxCore', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
+  pod 'KlaviyoInboxExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => 'feat/mobile-inbox'
 end
 
