@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Fails unless every Klaviyo native SDK dependency is pinned to a released
-# version: no commit SHA, branch, SNAPSHOT or local path on Android, and no
-# :git/:branch/:commit/:path pods or unversioned podspec dependencies on iOS.
+# version: no commit SHA, branch, SNAPSHOT or local path on Android, and on iOS
+# an exactVersion Swift Package Manager requirement (spm_dependency) of a released
+# version in the podspec and the example's extension shim pod, with no Klaviyo
+# CocoaPods dependency or override anywhere.
 #
 # Usage: check-native-pins.sh   (run from the repo root)
 set -euo pipefail
@@ -25,13 +27,35 @@ if ! [[ "$android" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$ ]]
   errors+=("android/gradle.properties: KlaviyoReactNativeSdk_klaviyoAndroidSdkVersion is '${android}', not a released version")
 fi
 
-while IFS= read -r line; do
-  errors+=("klaviyo-react-native-sdk.podspec: unversioned Klaviyo dependency: ${line}")
-done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"][[:space:]]*\)?[[:space:]]*$" <(ruby_statements klaviyo-react-native-sdk.podspec) || true)
+released_re='^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$'
 
+# Any Klaviyo CocoaPods dependency in the podspec would reintroduce the silent fallback to trunk.
 while IFS= read -r line; do
-  errors+=("example/ios/Podfile: Klaviyo pod not from a release: ${line}")
-done < <(grep -E "^[[:space:]]*pod[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"].*(:(git|branch|commit|path|tag)[[:space:]]*=>|[^:A-Za-z_](git|branch|commit|path|tag):)" <(ruby_statements example/ios/Podfile) || true)
+  errors+=("klaviyo-react-native-sdk.podspec: Klaviyo CocoaPods dependency (use spm_dependency): ${line}")
+done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"]" <(ruby_statements klaviyo-react-native-sdk.podspec) || true)
+
+# Each spec that links a native product must use an exactVersion requirement of a released version.
+for spec in klaviyo-react-native-sdk.podspec example/ios/KlaviyoExtensionSPM/KlaviyoExtensionSPM.podspec; do
+  if [ ! -f "$spec" ]; then
+    errors+=("${spec}: file not found")
+    continue
+  fi
+  ios=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_version[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "$spec" | head -1)
+  if ! [[ "$ios" =~ $released_re ]]; then
+    errors+=("${spec}: klaviyo_swift_version is '${ios}', not a released version")
+  fi
+  if ! grep -qE "klaviyo_swift_requirement[[:space:]]*=[[:space:]]*\{[[:space:]]*kind:[[:space:]]*\"exactVersion\"" "$spec"; then
+    errors+=("${spec}: klaviyo_swift_requirement is not an exactVersion requirement")
+  fi
+  if ! grep -qE "requirement:[[:space:]]*klaviyo_swift_requirement" <(ruby_statements "$spec"); then
+    errors+=("${spec}: spm_dependency does not use klaviyo_swift_requirement")
+  fi
+done
+
+# The example must not override Klaviyo pods from git, a branch, a commit, a local path or the Klaviyo CocoaPods.
+while IFS= read -r line; do
+  errors+=("example/ios/Podfile: Klaviyo CocoaPod (the native SDK comes from spm_dependency): ${line}")
+done < <(grep -E "^[[:space:]]*pod[[:space:]]*\(?[[:space:]]*['\"]Klaviyo(Core|Swift|SwiftExtension|Forms|Location)['\"]" <(ruby_statements example/ios/Podfile) || true)
 
 if [ "${#errors[@]}" -gt 0 ]; then
   for e in "${errors[@]}"; do
@@ -41,4 +65,4 @@ if [ "${#errors[@]}" -gt 0 ]; then
   exit 1
 fi
 
-echo "Native SDK dependencies are pinned to released versions (Android ${android})"
+echo "Native SDK dependencies are pinned to released versions (Android ${android}, iOS ${ios})"

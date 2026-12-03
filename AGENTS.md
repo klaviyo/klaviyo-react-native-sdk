@@ -86,19 +86,27 @@ yarn example android
 
 #### Developing with Local/Unreleased SDK dependencies
 
-The `configure-sdk.sh` script configures the SDK to use target local or remote versions of the
-native Android and iOS SDKs. Essential for testing changes across all three SDKs during development.
+The `configure-sdk.sh` script configures which native Android and iOS SDK versions the example uses.
+Essential for testing changes across all three SDKs during development.
+
+On iOS the native SDK is linked through Swift Package Manager (`spm_dependency` in the podspec and in the
+example's `KlaviyoExtensionSPM` shim pod), which resolves from GitHub. So an iOS dev pin must be a branch
+or commit that is pushed. A local iOS checkout cannot be used, and uncommitted native changes are not
+visible: commit and push first. Android can still use a local path.
 
 ```bash
-# Configure both platforms to default local paths
+# Android local path; iOS is left unchanged with -l
 ./configure-sdk.sh -l
 
-# Optionally override the path, or specify whether to configure android or iOS only
+# Optionally override the Android path
 ./configure-sdk.sh -l -a ../klaviyo-android-sdk-worktree
 
-# Configure specific remote dependency by version, commit hash, or branch name
-./configure-sdk.sh -r --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
+# Configure a remote dependency by version, commit hash, or branch name
+./configure-sdk.sh --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
 ```
+
+Release builds must pin a released iOS version: `.github/scripts/check-native-pins.sh` fails on a branch or
+commit pin, and on any Klaviyo CocoaPods dependency.
 
 ## UI test IDs
 

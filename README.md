@@ -135,7 +135,12 @@ Install [Cocoapods](https://cocoapods.org/) if you have not already.
 pod install
 ```
 
-You may also need to run `pod update` or `pod install --repo-update` after updating your SDK version.
+The native Klaviyo iOS SDK is added through Swift Package Manager by this package's podspec
+(`spm_dependency`), so you do not add any Klaviyo pods to your Podfile. This SDK supports React Native 0.76+.
+On a React Native version that has no `spm_dependency` (below 0.75), `pod install` stops with an error.
+
+Because the SDK is resolved by Xcode, you can `import KlaviyoSwift` in your app target as usual.
+Run `pod install` again after updating the SDK version.
 
 ## Initialization
 

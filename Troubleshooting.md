@@ -38,8 +38,10 @@ repository and provide version numbers of your react-native dependencies.
      platform :ios, min_ios_version_supported
      ```
 
-2. If the command `pod install` is outputting version mismatch errors for `KlaviyoSwift`, please
-   run `pod update KlaviyoSwift` as indicated in the error message to update your local pods spec repo.
+2. The native Klaviyo iOS SDK comes from Swift Package Manager, not from CocoaPods, so there is no
+   `KlaviyoSwift` pod to update. If `pod install` fails saying `spm_dependency` is not provided, upgrade
+   React Native to 0.76 or later. If you added a `pod 'KlaviyoSwift'` (or Forms, Location, Core or SwiftExtension) line to your
+   Podfile earlier, remove it: it pulls a second copy and the build fails with "Redefinition of module".
 
 ### `UNUserNotificationCenter` delegate methods not being called
 

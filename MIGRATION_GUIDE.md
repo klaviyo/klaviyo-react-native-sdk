@@ -2,6 +2,24 @@
 
 This guide outlines how developers can migrate from older versions of our SDK to newer ones.
 
+## Migrating to the next release: native iOS SDK through Swift Package Manager
+
+CocoaPods trunk is read-only since December 2, 2026, and native iOS SDK 5.7.0 is not on it. This SDK now
+links the native iOS SDK through Swift Package Manager (`spm_dependency` in the podspec).
+
+**What to do**
+
+- Make sure you are on React Native 0.76 or later (the version we already support). On a version without
+  `spm_dependency` (below 0.75), `pod install` stops with an error.
+- Remove any `pod 'KlaviyoSwift'`, `pod 'KlaviyoForms'`, `pod 'KlaviyoLocation'` or `pod 'KlaviyoCore'` lines
+  from your Podfile. Leaving them in adds a second copy and fails the build with "Redefinition of module".
+- If you have a notification service extension, replace `pod 'KlaviyoSwiftExtension'` in its Podfile target
+  with a local pod that links the Swift package, or add the `KlaviyoSwiftExtension` package product to the
+  extension target in Xcode. Expo apps get this from the Klaviyo Expo plugin.
+- Run `pod install`.
+
+`import KlaviyoSwift` in your app target keeps working.
+
 ## Migrating to v2.5.0
 
 ### Android's `automatic_push_token_forwarding` flag is now three-valued

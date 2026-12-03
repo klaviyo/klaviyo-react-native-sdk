@@ -21,11 +21,16 @@ Pod::Spec.new do |s|
   # The native Klaviyo SDK is consumed through Swift Package Manager, not CocoaPods.
   # There is deliberately no s.dependency fallback: new native versions are not
   # published to CocoaPods trunk, so a pod fallback would silently ship an old SDK.
+  # spm_dependency is provided by React Native from 0.75; the README supports 0.76+.
   unless respond_to?(:spm_dependency, true)
-    raise "klaviyo-react-native-sdk requires React Native 0.75 or later (spm_dependency is unavailable)."
+    raise "klaviyo-react-native-sdk links the native Klaviyo SDK through spm_dependency, which this React Native version does not provide (it arrives in 0.75). This SDK supports React Native 0.76 and later."
   end
 
+  # These two lines are edited by ./configure-sdk.sh. Released builds must keep an exactVersion pin
+  # (checked by .github/scripts/check-native-pins.sh).
   klaviyo_swift_version = "5.6.0"
+  klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
+
   # Optional location and forms; included by default, set to 'false' to exclude
   products = ["KlaviyoSwift"]
   products << "KlaviyoLocation" if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
@@ -33,7 +38,7 @@ Pod::Spec.new do |s|
 
   spm_dependency(s,
     url: "https://github.com/klaviyo/klaviyo-swift-sdk.git",
-    requirement: { kind: "exactVersion", version: klaviyo_swift_version },
+    requirement: klaviyo_swift_requirement,
     products: products
   )
 
