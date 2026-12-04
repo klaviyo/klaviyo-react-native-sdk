@@ -1,3 +1,10 @@
+# Legacy CocoaPods fallback for the native SDK (until the May 2027 release): run
+# `KLAVIYO_NATIVE_VIA_COCOAPODS=true pod install`. The Specs/ source lines must come first.
+if ENV['KLAVIYO_NATIVE_VIA_COCOAPODS'] == 'true'
+  source ENV['KLAVIYO_SPECS_SOURCE'] || 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+  source 'https://cdn.cocoapods.org/'
+end
+
 # Set environment variables to opt in or out of KlaviyoForms and KlaviyoLocation pods
 ENV['KLAVIYO_INCLUDE_FORMS'] = 'true'
 ENV['KLAVIYO_INCLUDE_LOCATION'] = 'true'
@@ -99,11 +106,13 @@ target 'KlaviyoReactNativeSdkExample' do
       end
     end
 
-    klaviyo_link_extension_spm(installer, 'KlaviyoReactNativeSdkExampleExtension')
+    klaviyo_link_extension_spm(installer, 'KlaviyoReactNativeSdkExampleExtension') unless ENV['KLAVIYO_NATIVE_VIA_COCOAPODS'] == 'true'
   end
 end
 
 target 'KlaviyoReactNativeSdkExampleExtension' do
   use_frameworks! :linkage => :static
+  # Legacy CocoaPods fallback (KLAVIYO_NATIVE_VIA_COCOAPODS=true): the extension uses the plain pod from the Specs/ source.
+  pod 'KlaviyoSwiftExtension', '5.6.0' if ENV['KLAVIYO_NATIVE_VIA_COCOAPODS'] == 'true'
 end
 

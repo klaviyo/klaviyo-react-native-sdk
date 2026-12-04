@@ -16,6 +16,7 @@
     - [Android](#android-1)
     - [iOS](#ios-1)
       - [Notification service extension (rich push and badge count)](#notification-service-extension-rich-push-and-badge-count)
+      - [Legacy: install the native SDK with CocoaPods (until the May 2027 release)](#legacy-install-the-native-sdk-with-cocoapods-until-the-may-2027-release)
   - [Initialization](#initialization)
     - [React Native Initialization](#react-native-initialization)
     - [Native Initialization](#native-initialization)
@@ -556,6 +557,58 @@ native code. Note that either of these approaches is sufficient to inform the Kl
    method to inform the SDK of permission change.
 
 ### Receiving Push Notifications
+
+#### Legacy: install the native SDK with CocoaPods (until the May 2027 release)
+
+Swift Package Manager is the default and needs no setup. CocoaPods trunk is read-only, so regular CocoaPods
+support for the native SDK ended at 5.6.0: no release after that is published there. For the legacy window,
+which ends with the May 2027 release, you can install the native SDK as CocoaPods from the `Specs/` folder in the
+[klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository instead. Use it only if the
+Swift Package Manager link does not work for your project, for example if you hit the linker errors that React
+Native's static-linking warning describes.
+
+**If you already linked the native SDK through Swift Package Manager**, undo that first. Remove the
+`klaviyo_link_extension_spm` call from your Podfile, and remove the `klaviyo-swift-sdk` package from your
+extension target in Xcode (Project > Package Dependencies, or the extension target's Frameworks and
+Libraries). The helper and the manual steps both leave the package linked in your `.xcodeproj`, and it stays
+there after you edit the Podfile. If it is still linked when you add the pod below, the extension links the
+native SDK twice and the build fails with duplicate symbol errors.
+
+1. Add these three lines at the top of `ios/Podfile`, above any `target`:
+
+   ```ruby
+   ENV['KLAVIYO_NATIVE_VIA_COCOAPODS'] = 'true'
+   source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+   source 'https://cdn.cocoapods.org/'
+   ```
+
+   Both `source` lines are required. The second one serves `AnyCodable-FlightSchool`, which the native SDK
+   depends on. With the first line set, this SDK's podspec depends on exact versions of `KlaviyoSwift`,
+   `KlaviyoLocation` and `KlaviyoForms` instead of linking the Swift package.
+
+2. If you have a notification service extension, give its Podfile target the pod, at the native version this
+   SDK uses (read `klaviyo_swift_version` in `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`),
+   and leave out the `klaviyo_link_extension_spm` call:
+
+   ```ruby
+   target 'YourNotificationServiceExtension' do
+     pod 'KlaviyoSwiftExtension', 'X.Y.Z' # replace with the version from the podspec
+   end
+   ```
+
+3. Run `pod install`. If the project was already locked to an older native version, run
+   `pod update KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension` instead.
+
+What to know:
+
+- Do not link the Swift package as well, through the Podfile helper or in Xcode. That links the native SDK
+  twice and fails with duplicate symbol errors.
+- Only released versions work here. A branch or commit pin raises an error, so use Swift Package Manager for those.
+- The `Specs/` folder holds every native release after 5.6.0. Releases up to 5.6.0 stay on CocoaPods trunk, so
+  both `source` lines are needed whichever version this SDK uses.
+- To go back to Swift Package Manager, remove the three lines and the extension's `pod` line, then follow the
+  extension steps above again. If you used the helper before, run `pod install` after removing the pod line,
+  since the helper replaces its own earlier link.
 
 You can send test notifications to a specific token using the
 [push notification preview](https://help.klaviyo.com/hc/en-us/articles/18011985278875)

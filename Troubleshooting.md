@@ -50,6 +50,13 @@ target only. Link `KlaviyoSwiftExtension` into the extension with the Podfile he
 in [Notification service extension](README.md#notification-service-extension-rich-push-and-badge-count). If you
 still have `pod 'KlaviyoSwiftExtension'` in the extension's Podfile target, remove it.
 
+### `Unable to find a specification for AnyCodable-FlightSchool` with the legacy CocoaPods path
+
+The Podfile has the `klaviyo-swift-sdk` source line but not the CocoaPods CDN line. Add both, in this order, at
+the top of the Podfile: `source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'` and
+`source 'https://cdn.cocoapods.org/'`. See
+[Legacy: install the native SDK with CocoaPods](README.md#legacy-install-the-native-sdk-with-cocoapods-until-the-may-2027-release).
+
 ### `UNUserNotificationCenter` delegate methods not being called
 
 If you are not seeing the delegate methods for `UNUserNotificationCenter` being called in `AppDelegate`,
