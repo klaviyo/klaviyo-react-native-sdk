@@ -3,7 +3,7 @@
 # version: no commit SHA, branch, SNAPSHOT or local path on Android, and on iOS
 # an exactVersion Swift Package Manager requirement (spm_dependency) of a released
 # version in the podspec and the extension helper (ios/klaviyo_extension_spm.rb), with no Klaviyo
-# CocoaPods dependency or override anywhere.
+# CocoaPods dependency or override except the opt-in legacy fallback's exact pins.
 #
 # Usage: check-native-pins.sh   (run from the repo root)
 set -euo pipefail
@@ -29,10 +29,13 @@ fi
 
 released_re='^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$'
 
-# Any Klaviyo CocoaPods dependency in the podspec would reintroduce the silent fallback to trunk.
+# The podspec may only carry Klaviyo CocoaPods dependencies in the opt-in legacy fallback
+# (KLAVIYO_NATIVE_VIA_COCOAPODS), and only pinned to klaviyo_swift_version. Anything else, such as an
+# unpinned or ranged s.dependency, would reintroduce the silent fallback to trunk's frozen 5.6.0.
+podspec_dep_ok="^[[:space:]]*s\\.dependency[[:space:]]+[\"']Klaviyo(Swift|Location|Forms)[\"'],[[:space:]]*klaviyo_swift_version([[:space:]]+if[[:space:]]+ENV\\['KLAVIYO_INCLUDE_(LOCATION|FORMS)'\\][[:space:]]*!=[[:space:]]*'false')?[[:space:]]*$"
 while IFS= read -r line; do
-  errors+=("klaviyo-react-native-sdk.podspec: Klaviyo CocoaPods dependency (use spm_dependency): ${line}")
-done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"]" <(ruby_statements klaviyo-react-native-sdk.podspec) || true)
+  errors+=("klaviyo-react-native-sdk.podspec: Klaviyo CocoaPods dependency must be exactly pinned to klaviyo_swift_version: ${line}")
+done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"]" <(ruby_statements klaviyo-react-native-sdk.podspec) | grep -vE "$podspec_dep_ok" || true)
 
 # Each spec that links a native product must use an exactVersion requirement of a released version.
 for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
@@ -56,10 +59,14 @@ for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
   fi
 done
 
-# The example must not override Klaviyo pods from git, a branch, a commit, a local path or the Klaviyo CocoaPods.
+# The example Podfile may list only the legacy fallback's extension pod: the podspec's exact version,
+# and only when KLAVIYO_NATIVE_VIA_COCOAPODS is set. No git, branch, commit or path overrides.
+podspec_ver=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_version[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' klaviyo-react-native-sdk.podspec | head -1)
+podspec_ver_re=${podspec_ver//./\\.}
+podfile_pod_ok="^[[:space:]]*pod[[:space:]]+['\"]KlaviyoSwiftExtension['\"],[[:space:]]*['\"]${podspec_ver_re}['\"][[:space:]]+if[[:space:]]+ENV\\['KLAVIYO_NATIVE_VIA_COCOAPODS'\\][[:space:]]*==[[:space:]]*'true'[[:space:]]*$"
 while IFS= read -r line; do
-  errors+=("example/ios/Podfile: Klaviyo CocoaPod (the native SDK comes from spm_dependency): ${line}")
-done < <(grep -E "^[[:space:]]*pod[[:space:]]*\(?[[:space:]]*['\"]Klaviyo(Core|Swift|SwiftExtension|Forms|Location)['\"]" <(ruby_statements example/ios/Podfile) || true)
+  errors+=("example/ios/Podfile: Klaviyo CocoaPod other than the legacy fallback pinned to ${podspec_ver}: ${line}")
+done < <(grep -E "^[[:space:]]*pod[[:space:]]*\(?[[:space:]]*['\"]Klaviyo(Core|Swift|SwiftExtension|Forms|Location)['\"]" <(ruby_statements example/ios/Podfile) | grep -vE "$podfile_pod_ok" || true)
 
 if [ "${#errors[@]}" -gt 0 ]; then
   for e in "${errors[@]}"; do

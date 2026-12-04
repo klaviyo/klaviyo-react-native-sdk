@@ -399,6 +399,11 @@ function configure_pods() {
     echo "Set native iOS SDK requirement to '$swift_sdk_version' in $spec"
   done
 
+  # Keep the legacy fallback's extension pod in the example Podfile on the same release.
+  if is_release_version "$swift_sdk_version"; then
+    sed -i '' -E "s/(pod 'KlaviyoSwiftExtension', ')[^']*(' if ENV)/\1$swift_sdk_version\2/" ./example/ios/Podfile
+  fi
+
   if ! is_release_version "$swift_sdk_version"; then
     echo "Note: '$swift_sdk_version' is a dev pin, so .github/scripts/check-native-pins.sh will fail until you pin a released version."
   fi
