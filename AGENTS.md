@@ -89,24 +89,32 @@ yarn example android
 The `configure-sdk.sh` script configures which native Android and iOS SDK versions the example uses.
 Essential for testing changes across all three SDKs during development.
 
-On iOS the native SDK is linked through Swift Package Manager (`spm_dependency` in the podspec and in the
-`ios/klaviyo_extension_spm.rb` helper, which links the extension target), which resolves from GitHub. So an iOS dev pin must be a branch
-or commit that is pushed. A local iOS checkout cannot be used, and uncommitted native changes are not
-visible: commit and push first. Android can still use a local path.
+On iOS the native SDK is linked through Swift Package Manager (`spm_dependency` in the podspec, and
+`ios/klaviyo_extension_spm.rb`, which links the extension target). Three ways to point the example at it:
+
+- **Release:** `--ios 5.7.0`, resolved from GitHub.
+- **Branch or commit:** resolved from GitHub, so it must be pushed. Uncommitted native changes are not visible.
+- **Local checkout (internal dev only):** `--ios ../klaviyo-swift-sdk`, or `-l` for the default sibling path.
+  This sees uncommitted native edits. The script writes the absolute path into the podspec and the helper,
+  and the release pin check fails until you pin a released version again.
+
+When you switch between a GitHub pin and a local checkout, delete
+`example/ios/*.xcworkspace/xcshareddata/swiftpm` and run `pod install` again. A stale package-resolution
+folder can crash Xcode's package loader with "Unable to load workspace". Local mode was tested on RN 0.86.3.
 
 ```bash
-# Android local path; iOS is left unchanged with -l
+# Both SDKs at their default local paths (../klaviyo-android-sdk, ../klaviyo-swift-sdk)
 ./configure-sdk.sh -l
 
-# Optionally override the Android path
-./configure-sdk.sh -l -a ../klaviyo-android-sdk-worktree
+# Optionally override a path
+./configure-sdk.sh -l -a ../klaviyo-android-sdk-worktree -i ../klaviyo-swift-sdk-worktree
 
 # Configure a remote dependency by version, commit hash, or branch name
 ./configure-sdk.sh --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
 ```
 
-Release builds must pin a released iOS version: `.github/scripts/check-native-pins.sh` fails on a branch or
-commit pin, and on any Klaviyo CocoaPods dependency.
+Release builds must pin a released iOS version from GitHub: `.github/scripts/check-native-pins.sh` fails on a branch,
+commit or local-path pin, and on any Klaviyo CocoaPods dependency other than the opt-in legacy fallback's exact pins.
 
 ## UI test IDs
 
