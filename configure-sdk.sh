@@ -14,8 +14,8 @@ OPTIONS:
       Show this help message and exit
 
   -l, --local
-      Convenience flag to configure the Android SDK with its default local path
-      iOS is left unchanged: it cannot use a local path (see --ios)
+      Convenience flag to configure both SDKs with their default local paths
+      (../klaviyo-android-sdk and ../klaviyo-swift-sdk, siblings of this repo)
 
   -a, --android[=<value>]
       Specify Android SDK configuration:
@@ -25,10 +25,11 @@ OPTIONS:
 
   -i, --ios[=<value>]
       Specify iOS/Swift SDK configuration. The native SDK is linked through Swift Package Manager
-      (spm_dependency), which resolves from GitHub, so a dev pin must be a branch or commit that
-      is pushed. Local filepaths are not supported for iOS (uncommitted edits are not visible):
+      (spm_dependency):
         - A released version (X.Y.Z, optionally -alpha/-beta/-rc) gives a release pin
-        - A branch name or commit hash gives a dev pin
+        - A branch name or commit hash gives a dev pin, resolved from GitHub, so it must be pushed
+        - A filepath to a local klaviyo-swift-sdk checkout gives an internal dev link that sees
+          uncommitted native edits (the path is stored as an absolute path in the podspec and helper)
         - Default: the version already in the podspecs. --local leaves iOS unchanged
 
   -s, --skip-pod-install
@@ -54,6 +55,7 @@ function is_release_version() {
 
 # Default SDK paths
 DEFAULT_ANDROID_SDK_PATH="../../klaviyo-android-sdk"
+DEFAULT_IOS_SDK_PATH="../klaviyo-swift-sdk" # relative to this repo's root
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Parse command line arguments
@@ -209,8 +211,9 @@ if [[ "$is_local" == false && -z "$android_value" && -z "$ios_value" ]]; then
       android_value="${android_value:-$DEFAULT_ANDROID_SDK_PATH}"
       echo
 
-      echo "iOS cannot use a local path with the SwiftPM link; leaving iOS unchanged."
-      ios_value="skip"
+      echo "A relative path should be relative to this repo's root"
+      read -rp "Enter the path to klaviyo-swift-sdk (default: $DEFAULT_IOS_SDK_PATH): " ios_value
+      ios_value="${ios_value:-$DEFAULT_IOS_SDK_PATH}"
       ;;
     "$remote_option")
       read -rp "Enter the Android SDK version, branch, or commit hash (default: gradle.properties): " android_value
@@ -245,10 +248,7 @@ else
   if [[ "$is_local" == true ]]; then
     # Local flag: "default" means local paths
     [[ "$android_value" == "default" ]] && android_value="$DEFAULT_ANDROID_SDK_PATH"
-    if [[ "$ios_value" == "default" ]]; then
-      ios_value="skip"
-      echo "Note: iOS cannot use a local path with the SwiftPM link, leaving iOS unchanged."
-    fi
+    [[ "$ios_value" == "default" ]] && ios_value="$DEFAULT_IOS_SDK_PATH"
   else
     # No local flag: "default" means gradle.properties for Android, podspec for iOS
     [[ "$android_value" == "default" ]] && android_value="gradle.properties"
@@ -370,12 +370,19 @@ function configure_pods() {
   fi
 
   local requirement version_line
+  local sdk_url="https://github.com/klaviyo/klaviyo-swift-sdk.git"
   if is_release_version "$swift_sdk_version"; then
     version_line="  klaviyo_swift_version = \"$swift_sdk_version\""
     requirement='{ kind: "exactVersion", version: klaviyo_swift_version }'
-  elif [[ "$swift_sdk_version" =~ ^(\./|\.\./|/).* ]]; then
-    echo "Error: a local path is not supported yet for the SwiftPM link; push a branch or commit and pass that." >&2
-    exit 1
+  elif [[ "$swift_sdk_version" =~ ^(\./|\.\./|/|~).* ]]; then
+    local sdk_dir="${swift_sdk_version/#\~/$HOME}"
+    if [[ ! -f "$sdk_dir/Package.swift" ]]; then
+      echo "Error: no Package.swift in '$swift_sdk_version', expected a klaviyo-swift-sdk checkout." >&2
+      exit 1
+    fi
+    sdk_url="$(cd "$sdk_dir" && pwd)"
+    version_line=""
+    requirement=""
   elif [[ "$swift_sdk_version" =~ ^[a-f0-9]{7,40}$ ]]; then
     version_line="  klaviyo_swift_version = \"$swift_sdk_version\""
     requirement='{ kind: "revision", revision: klaviyo_swift_version }'
@@ -386,15 +393,18 @@ function configure_pods() {
 
   local spec
   for spec in "${podspecs[@]}"; do
-    if ! grep -qE '^[[:space:]]*klaviyo_swift_version[[:space:]]*=' "$spec" || ! grep -qE '^[[:space:]]*klaviyo_swift_requirement[[:space:]]*=' "$spec"; then
-      echo "Error: $spec has no klaviyo_swift_version / klaviyo_swift_requirement lines to edit." >&2
+    if ! grep -qE '^[[:space:]]*klaviyo_swift_version[[:space:]]*=' "$spec" || ! grep -qE '^[[:space:]]*klaviyo_swift_requirement[[:space:]]*=' "$spec" || ! grep -qE '^[[:space:]]*klaviyo_swift_url[[:space:]]*=' "$spec"; then
+      echo "Error: $spec has no klaviyo_swift_version / klaviyo_swift_requirement / klaviyo_swift_url lines to edit." >&2
       exit 1
     fi
     # Keep the replacement text free of sed metacharacters: branch names may contain '/' and '&'.
+    # A local path leaves the version and requirement as they are, because the requirement is ignored.
     SDK_VERSION_LINE="$version_line" SDK_REQUIREMENT="  klaviyo_swift_requirement = $requirement" \
+    SDK_URL_LINE="  klaviyo_swift_url = \"$sdk_url\"" \
       ruby -i -pe '
-        $_ = ENV["SDK_VERSION_LINE"] + "\n" if $_ =~ /^\s*klaviyo_swift_version\s*=/
-        $_ = ENV["SDK_REQUIREMENT"] + "\n" if $_ =~ /^\s*klaviyo_swift_requirement\s*=/
+        $_ = ENV["SDK_VERSION_LINE"] + "\n" if !ENV["SDK_VERSION_LINE"].empty? && $_ =~ /^\s*klaviyo_swift_version\s*=/
+        $_ = ENV["SDK_REQUIREMENT"] + "\n" if !ENV["SDK_VERSION_LINE"].empty? && $_ =~ /^\s*klaviyo_swift_requirement\s*=/
+        $_ = ENV["SDK_URL_LINE"] + "\n" if $_ =~ /^\s*klaviyo_swift_url\s*=/
       ' "$spec"
     echo "Set native iOS SDK requirement to '$swift_sdk_version' in $spec"
   done

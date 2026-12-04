@@ -2,7 +2,7 @@
 # Fails unless every Klaviyo native SDK dependency is pinned to a released
 # version: no commit SHA, branch, SNAPSHOT or local path on Android, and on iOS
 # an exactVersion Swift Package Manager requirement (spm_dependency) of a released
-# version in the podspec and the extension helper (ios/klaviyo_extension_spm.rb), with no Klaviyo
+# version, from the GitHub URL, in the podspec and the extension helper (ios/klaviyo_extension_spm.rb), with no Klaviyo
 # CocoaPods dependency or override except the opt-in legacy fallback's exact pins.
 #
 # Usage: check-native-pins.sh   (run from the repo root)
@@ -49,6 +49,10 @@ for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
   fi
   if ! grep -qE "klaviyo_swift_requirement[[:space:]]*=[[:space:]]*\{[[:space:]]*kind:[[:space:]]*\"exactVersion\"" "$spec"; then
     errors+=("${spec}: klaviyo_swift_requirement is not an exactVersion requirement")
+  fi
+  url=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_url[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "$spec" | head -1)
+  if [ "$url" != "https://github.com/klaviyo/klaviyo-swift-sdk.git" ]; then
+    errors+=("${spec}: klaviyo_swift_url is '${url}', not the GitHub URL (a local checkout is for internal dev only)")
   fi
   if [ "$spec" = "klaviyo-react-native-sdk.podspec" ]; then
     if ! grep -qE "requirement:[[:space:]]*klaviyo_swift_requirement" <(ruby_statements "$spec"); then
