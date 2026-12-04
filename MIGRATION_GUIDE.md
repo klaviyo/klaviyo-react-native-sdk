@@ -23,6 +23,9 @@ Manager (`spm_dependency` in the podspec).
   `pod install` still succeeds with a warning, and the extension stays on the old CocoaPods 5.6.0 copy.
 
 - Run `pod install`.
+- If the Swift Package Manager link does not work for your project, you can keep installing the native SDK with
+  CocoaPods until the May 2027 release. See
+  [Legacy: install the native SDK with CocoaPods](README.md#legacy-install-the-native-sdk-with-cocoapods-until-the-may-2027-release).
 
 `import KlaviyoSwift` in your app target keeps working.
 
