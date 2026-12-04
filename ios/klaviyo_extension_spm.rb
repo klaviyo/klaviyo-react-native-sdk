@@ -8,12 +8,15 @@
 #     klaviyo_link_extension_spm(installer, 'MyNotificationServiceExtension')
 #   end
 #
-# The two klaviyo_swift_* lines are edited by ./configure-sdk.sh and checked by
-# .github/scripts/check-native-pins.sh; keep the same release as klaviyo-react-native-sdk.podspec.
+# The three klaviyo_swift_* lines are edited by ./configure-sdk.sh and checked by
+# .github/scripts/check-native-pins.sh; keep them in step with klaviyo-react-native-sdk.podspec.
+# The helper is idempotent: it replaces any earlier Klaviyo package link on the extension target,
+# so switching between GitHub and a local checkout (internal dev only) is safe.
 def klaviyo_link_extension_spm(installer, extension_target_name, product: "KlaviyoSwiftExtension")
   klaviyo_swift_version = "rel/5.7.0"
   klaviyo_swift_requirement = { kind: "branch", branch: klaviyo_swift_version }
-  url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
+  # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only).
+  klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
 
   target = nil
   project = installer.aggregate_targets.map(&:user_project).uniq.find do |p|
@@ -21,31 +24,43 @@ def klaviyo_link_extension_spm(installer, extension_target_name, product: "Klavi
   end
   raise "klaviyo_link_extension_spm: no target named #{extension_target_name} in the app's Xcode project" unless target
 
-  pkg_class = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference
-  pkg = project.root_object.package_references.find { |p| p.class == pkg_class && p.repositoryURL == url }
-  unless pkg
-    pkg = project.new(pkg_class)
-    pkg.repositoryURL = url
-    project.root_object.package_references << pkg
-  end
-  pkg.requirement = klaviyo_swift_requirement
-
+  remote_class = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference
+  local_class = Xcodeproj::Project::Object::XCLocalSwiftPackageReference
   dep_class = Xcodeproj::Project::Object::XCSwiftPackageProductDependency
-  dep = target.package_product_dependencies.find { |d| d.class == dep_class && d.package == pkg && d.product_name == product }
-  unless dep
-    dep = project.new(dep_class)
-    dep.package = pkg
-    dep.product_name = product
-    target.package_product_dependencies << dep
-  end
-
   phase = target.frameworks_build_phase
-  unless phase.files.any? { |f| f.product_ref == dep }
-    build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
-    build_file.product_ref = dep
-    phase.files << build_file
+
+  # Remove an earlier link of this product, and the package reference it used if no target still uses it.
+  # Only the reference behind this product's own earlier link is touched, never a customer's other packages.
+  earlier = target.package_product_dependencies.select { |d| d.class == dep_class && d.product_name == product }
+  earlier_packages = earlier.map(&:package).compact
+  earlier.each do |dep|
+    phase.files.select { |f| f.product_ref == dep }.each(&:remove_from_project)
+    target.package_product_dependencies.delete(dep)
+    dep.remove_from_project
   end
+  still_used = project.targets.flat_map { |t| t.package_product_dependencies.map(&:package) }
+  earlier_packages.uniq.reject { |pkg| still_used.include?(pkg) }.each(&:remove_from_project)
+
+  if File.exist?(klaviyo_swift_url)
+    pkg = project.new(local_class)
+    pkg.relative_path = klaviyo_swift_url
+  else
+    pkg = project.new(remote_class)
+    pkg.repositoryURL = klaviyo_swift_url
+    pkg.requirement = klaviyo_swift_requirement
+  end
+  project.root_object.package_references << pkg
+
+  dep = project.new(dep_class)
+  dep.package = pkg
+  dep.product_name = product
+  target.package_product_dependencies << dep
+
+  build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
+  build_file.product_ref = dep
+  phase.files << build_file
 
   project.save
-  Pod::UI.puts "[Klaviyo] Linked #{product} (#{klaviyo_swift_version}) into #{extension_target_name}"
+  source = File.exist?(klaviyo_swift_url) ? "local checkout #{klaviyo_swift_url}" : klaviyo_swift_version
+  Pod::UI.puts "[Klaviyo] Linked #{product} (#{source}) into #{extension_target_name}"
 end

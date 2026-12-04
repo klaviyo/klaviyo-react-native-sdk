@@ -30,6 +30,8 @@ Pod::Spec.new do |s|
   # (checked by .github/scripts/check-native-pins.sh).
   klaviyo_swift_version = "rel/5.7.0"
   klaviyo_swift_requirement = { kind: "branch", branch: klaviyo_swift_version }
+  # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only, set by ./configure-sdk.sh).
+  klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
 
   # Optional location and forms; included by default, set to 'false' to exclude
   products = ["KlaviyoSwift"]
@@ -43,15 +45,15 @@ Pod::Spec.new do |s|
     #   source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
     #   source 'https://cdn.cocoapods.org/'
     # Only a released version can be resolved this way; a branch or commit pin is an SPM-only option.
-    unless klaviyo_swift_requirement[:kind] == "exactVersion"
-      raise "KLAVIYO_NATIVE_VIA_COCOAPODS needs a released klaviyo_swift_version, not '#{klaviyo_swift_version}'."
+    unless klaviyo_swift_requirement[:kind] == "exactVersion" && klaviyo_swift_url.start_with?("https://")
+      raise "KLAVIYO_NATIVE_VIA_COCOAPODS needs a released klaviyo_swift_version from GitHub, not '#{klaviyo_swift_version}' at '#{klaviyo_swift_url}'."
     end
     s.dependency "KlaviyoSwift", klaviyo_swift_version
     s.dependency "KlaviyoLocation", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
     s.dependency "KlaviyoForms", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_FORMS'] != 'false'
   else
     spm_dependency(s,
-      url: "https://github.com/klaviyo/klaviyo-swift-sdk.git",
+      url: klaviyo_swift_url,
       requirement: klaviyo_swift_requirement,
       products: products
     )
