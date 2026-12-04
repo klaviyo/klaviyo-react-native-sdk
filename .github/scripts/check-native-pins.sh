@@ -10,6 +10,7 @@
 # ios/klaviyo_extension_spm.rb):
 #   - klaviyo_swift_version is a released version.
 #   - klaviyo_swift_requirement is an exactVersion requirement.
+#   - klaviyo_swift_url is the GitHub URL (a local checkout is for internal development only).
 #   - The package reference uses klaviyo_swift_requirement.
 #   - Both files declare the same klaviyo_swift_version, so the app and the extension never ask
 #     SwiftPM for two exact versions of one package.
@@ -18,7 +19,7 @@
 #   - The podspec lists Klaviyo pods only as s.dependency pinned exactly to klaviyo_swift_version.
 #   - The example Podfile lists only the extension pod (KlaviyoSwiftExtension), at that same version.
 #   - The example Podfile does not opt in to SPM (KLAVIYO_NATIVE_VIA_SPM stays 'false'), because
-#     a branch or commit can only be linked through SPM.
+#     a branch, a commit or a local checkout can only be linked through SPM.
 #
 # Usage: check-native-pins.sh   (run from the repo root)
 set -euo pipefail
@@ -63,6 +64,10 @@ for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
   fi
   if ! grep -qE "klaviyo_swift_requirement[[:space:]]*=[[:space:]]*\{[[:space:]]*kind:[[:space:]]*\"exactVersion\"" "$spec"; then
     errors+=("${spec}: klaviyo_swift_requirement is not an exactVersion requirement")
+  fi
+  url=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_url[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "$spec" | head -1)
+  if [ "$url" != "https://github.com/klaviyo/klaviyo-swift-sdk.git" ]; then
+    errors+=("${spec}: klaviyo_swift_url is '${url}', not the GitHub URL (a local checkout is for internal dev only)")
   fi
   if [ "$spec" = "klaviyo-react-native-sdk.podspec" ]; then
     if ! grep -qE "requirement:[[:space:]]*klaviyo_swift_requirement" <(ruby_statements "$spec"); then

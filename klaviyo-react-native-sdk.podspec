@@ -31,6 +31,8 @@ Pod::Spec.new do |s|
   # (checked by .github/scripts/check-native-pins.sh).
   klaviyo_swift_version = "5.7.0"
   klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
+  # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only, set by ./configure-sdk.sh).
+  klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
 
   # Optional location and forms; included by default, set to 'false' to exclude
   products = ["KlaviyoSwift"]
@@ -43,7 +45,7 @@ Pod::Spec.new do |s|
     end
 
     spm_dependency(s,
-      url: "https://github.com/klaviyo/klaviyo-swift-sdk.git",
+      url: klaviyo_swift_url,
       requirement: klaviyo_swift_requirement,
       products: products
     )
@@ -62,8 +64,8 @@ Pod::Spec.new do |s|
                    "https://github.com/klaviyo/klaviyo-react-native-sdk#opt-in-to-swift-package-manager-early-access"
     end
   else
-    unless klaviyo_swift_requirement[:kind] == "exactVersion"
-      raise "klaviyo-react-native-sdk needs a released native Klaviyo SDK version, but klaviyo_swift_version is '#{klaviyo_swift_version}'. Run ./configure-sdk.sh --ios <version> to pin a release, or set KLAVIYO_NATIVE_VIA_SPM=true to use a branch or commit through Swift Package Manager."
+    unless klaviyo_swift_requirement[:kind] == "exactVersion" && klaviyo_swift_url.start_with?("https://")
+      raise "klaviyo-react-native-sdk needs a released native Klaviyo SDK version from GitHub, but klaviyo_swift_version is '#{klaviyo_swift_version}' at '#{klaviyo_swift_url}'. Run ./configure-sdk.sh --ios <version> to pin a release, or set KLAVIYO_NATIVE_VIA_SPM=true to use a branch, a commit or a local checkout through Swift Package Manager."
     end
     s.dependency "KlaviyoSwift", klaviyo_swift_version
     s.dependency "KlaviyoLocation", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
