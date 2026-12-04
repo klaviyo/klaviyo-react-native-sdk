@@ -2,7 +2,7 @@
 # Fails unless every Klaviyo native SDK dependency is pinned to a released
 # version: no commit SHA, branch, SNAPSHOT or local path on Android, and on iOS
 # an exactVersion Swift Package Manager requirement (spm_dependency) of a released
-# version in the podspec and the example's extension shim pod, with no Klaviyo
+# version in the podspec and the extension helper (ios/klaviyo_extension_spm.rb), with no Klaviyo
 # CocoaPods dependency or override anywhere.
 #
 # Usage: check-native-pins.sh   (run from the repo root)
@@ -35,7 +35,7 @@ while IFS= read -r line; do
 done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"]" <(ruby_statements klaviyo-react-native-sdk.podspec) || true)
 
 # Each spec that links a native product must use an exactVersion requirement of a released version.
-for spec in klaviyo-react-native-sdk.podspec example/ios/KlaviyoExtensionSPM/KlaviyoExtensionSPM.podspec; do
+for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
   if [ ! -f "$spec" ]; then
     errors+=("${spec}: file not found")
     continue
@@ -47,8 +47,12 @@ for spec in klaviyo-react-native-sdk.podspec example/ios/KlaviyoExtensionSPM/Kla
   if ! grep -qE "klaviyo_swift_requirement[[:space:]]*=[[:space:]]*\{[[:space:]]*kind:[[:space:]]*\"exactVersion\"" "$spec"; then
     errors+=("${spec}: klaviyo_swift_requirement is not an exactVersion requirement")
   fi
-  if ! grep -qE "requirement:[[:space:]]*klaviyo_swift_requirement" <(ruby_statements "$spec"); then
-    errors+=("${spec}: spm_dependency does not use klaviyo_swift_requirement")
+  if [ "$spec" = "klaviyo-react-native-sdk.podspec" ]; then
+    if ! grep -qE "requirement:[[:space:]]*klaviyo_swift_requirement" <(ruby_statements "$spec"); then
+      errors+=("${spec}: spm_dependency does not use klaviyo_swift_requirement")
+    fi
+  elif ! grep -qE "pkg\.requirement[[:space:]]*=[[:space:]]*klaviyo_swift_requirement" "$spec"; then
+    errors+=("${spec}: the package reference does not use klaviyo_swift_requirement")
   fi
 done
 

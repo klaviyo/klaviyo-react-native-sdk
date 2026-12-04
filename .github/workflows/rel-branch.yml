@@ -162,7 +162,7 @@ jobs:
       - name: Commit pin
         id: commit
         env:
-          PIN_PATHS: android/gradle.properties klaviyo-react-native-sdk.podspec example/ios/KlaviyoExtensionSPM/KlaviyoExtensionSPM.podspec example/android/app/build.gradle example/ios/Podfile example/ios/Podfile.lock yarn.lock
+          PIN_PATHS: android/gradle.properties klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb example/android/app/build.gradle example/ios/Podfile example/ios/Podfile.lock yarn.lock
         run: |
           set -euo pipefail
 

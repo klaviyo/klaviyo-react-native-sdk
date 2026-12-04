@@ -356,12 +356,12 @@ $saved_comment $cached_version
 
 # Reusable function to configure the native iOS SDK requested for the SwiftPM link.
 # Two files declare the requirement through `klaviyo_swift_version` / `klaviyo_swift_requirement`:
-# the SDK podspec and the example's extension shim pod.
+# the SDK podspec and the extension helper (ios/klaviyo_extension_spm.rb).
 function configure_pods() {
   swift_sdk_version="$1"
   local podspecs=(
     "./klaviyo-react-native-sdk.podspec"
-    "./example/ios/KlaviyoExtensionSPM/KlaviyoExtensionSPM.podspec"
+    "./ios/klaviyo_extension_spm.rb"
   )
 
   if [[ "$swift_sdk_version" == "podspec" ]]; then

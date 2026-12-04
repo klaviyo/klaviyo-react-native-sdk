@@ -19,6 +19,7 @@
 		ECAD001C2BC0AD0100000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECAD001D2BC0AD0100000002 /* AppDelegate.swift */; };
 		2DB62E048F9074EB47F700B3 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AFE0C56F8BE97C29E5B7758 /* SceneDelegate.swift */; };
 		ECAD002C2BC0AD0100000001 /* KlaviyoReactNativeSdkExampleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECAD002D2BC0AD0100000002 /* KlaviyoReactNativeSdkExampleTests.swift */; };
+		F60C6A79F2732F95F54969CA /* KlaviyoSwiftExtension in Frameworks */ = {isa = PBXBuildFile; productRef = D89D0AC38479B9833ABC8F5E /* KlaviyoSwiftExtension */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -103,6 +104,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DECD2DBA06E2DAA45E7CDF3E /* Pods_KlaviyoReactNativeSdkExampleExtension.framework in Frameworks */,
+				F60C6A79F2732F95F54969CA /* KlaviyoSwiftExtension in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -270,6 +272,9 @@
 			dependencies = (
 			);
 			name = KlaviyoReactNativeSdkExampleExtension;
+			packageProductDependencies = (
+				D89D0AC38479B9833ABC8F5E /* KlaviyoSwiftExtension */,
+			);
 			productName = KlaviyoReactNativeSdkExampleExtension;
 			productReference = 346E4F962BC59CB200CBCFC1 /* KlaviyoReactNativeSdkExampleExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -304,6 +309,9 @@
 				Base,
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
+			packageReferences = (
+				F66BAE5EFD7E51312840700D /* XCRemoteSwiftPackageReference "klaviyo-swift-sdk" */,
+			);
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -1011,6 +1019,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F66BAE5EFD7E51312840700D /* XCRemoteSwiftPackageReference "klaviyo-swift-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/klaviyo/klaviyo-swift-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 5.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D89D0AC38479B9833ABC8F5E /* KlaviyoSwiftExtension */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F66BAE5EFD7E51312840700D /* XCRemoteSwiftPackageReference "klaviyo-swift-sdk" */;
+			productName = KlaviyoSwiftExtension;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 83CBB9F71A601CBA00E9B192 /* Project object */;
 }

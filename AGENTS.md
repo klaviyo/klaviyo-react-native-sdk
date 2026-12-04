@@ -90,7 +90,7 @@ The `configure-sdk.sh` script configures which native Android and iOS SDK versio
 Essential for testing changes across all three SDKs during development.
 
 On iOS the native SDK is linked through Swift Package Manager (`spm_dependency` in the podspec and in the
-example's `KlaviyoExtensionSPM` shim pod), which resolves from GitHub. So an iOS dev pin must be a branch
+`ios/klaviyo_extension_spm.rb` helper, which links the extension target), which resolves from GitHub. So an iOS dev pin must be a branch
 or commit that is pushed. A local iOS checkout cannot be used, and uncommitted native changes are not
 visible: commit and push first. Android can still use a local path.
 
