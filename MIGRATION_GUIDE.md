@@ -4,8 +4,9 @@ This guide outlines how developers can migrate from older versions of our SDK to
 
 ## Migrating to the next release: native iOS SDK through Swift Package Manager
 
-CocoaPods trunk is read-only since December 2, 2026, and native iOS SDK 5.7.0 is not on it. This SDK now
-links the native iOS SDK through Swift Package Manager (`spm_dependency` in the podspec).
+CocoaPods trunk is read-only since December 2, 2026. Regular CocoaPods support for the native iOS SDK ended at
+5.6.0, and no later release is published there. This SDK now links the native iOS SDK through Swift Package
+Manager (`spm_dependency` in the podspec).
 
 **What to do**
 
@@ -18,7 +19,8 @@ links the native iOS SDK through Swift Package Manager (`spm_dependency` in the 
   extension yourself, either with the Podfile helper this SDK ships or by adding the package in Xcode. The
   steps for both are in the README under
   [Notification service extension](README.md#notification-service-extension-rich-push-and-badge-count).
-  Expo apps get this from the Klaviyo Expo plugin.
+  Expo apps get this from the Klaviyo Expo plugin. If you leave `pod 'KlaviyoSwiftExtension'` in place,
+  `pod install` still succeeds with a warning, and the extension stays on the old CocoaPods 5.6.0 copy.
 
 - Run `pod install`.
 

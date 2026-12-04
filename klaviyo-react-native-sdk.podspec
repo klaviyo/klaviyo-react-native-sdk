@@ -42,6 +42,20 @@ Pod::Spec.new do |s|
     products: products
   )
 
+  # A leftover `pod 'KlaviyoSwiftExtension'` installs without error, but it is the old trunk 5.6.0 copy and
+  # not the version this SDK links, so warn once. The extension needs the Podfile helper or the Xcode package
+  # instead (see the README). Skipped when there is no Podfile to read, such as `pod ipc spec`.
+  podfile = Pod::Config.instance.podfile rescue nil
+  if podfile && !$klaviyo_extension_pod_warned &&
+     podfile.dependencies.any? { |d| d.name == "KlaviyoSwiftExtension" || d.name.start_with?("KlaviyoSwiftExtension/") }
+    $klaviyo_extension_pod_warned = true
+    Pod::UI.warn "Your Podfile still lists pod 'KlaviyoSwiftExtension'. The native Klaviyo SDK now comes from " \
+                 "Swift Package Manager, and the pod is not published for new versions, so the extension keeps the " \
+                 "old CocoaPods 5.6.0 copy while the app uses #{klaviyo_swift_version}. Remove the pod and link the " \
+                 "extension with klaviyo_link_extension_spm or the Xcode package: " \
+                 "https://github.com/klaviyo/klaviyo-react-native-sdk#notification-service-extension-rich-push-and-badge-count"
+  end
+
   s.default_subspecs = :none
 
 end
