@@ -14,8 +14,8 @@ OPTIONS:
       Show this help message and exit
 
   -l, --local
-      Convenience flag to configure both SDKs with default local paths
-      Can be combined with platform flags to override defaults
+      Convenience flag to configure the Android SDK with its default local path
+      iOS is left unchanged: it cannot use a local path (see --ios)
 
   -a, --android[=<value>]
       Specify Android SDK configuration:
@@ -24,10 +24,12 @@ OPTIONS:
         - Default: If --local, ../../klaviyo-android-sdk, else cached version in gradle.properties
 
   -i, --ios[=<value>]
-      Specify iOS/Swift SDK configuration:
+      Specify iOS/Swift SDK configuration. The native SDK is linked through Swift Package Manager
+      (spm_dependency), which resolves from GitHub, so a dev pin must be a branch or commit that
+      is pushed. Local filepaths are not supported for iOS (uncommitted edits are not visible):
         - A released version (X.Y.Z, optionally -alpha/-beta/-rc) gives a release pin
-        - A branch, commit hash or filepath to local SDK gives a dev pin
-        - Default: If --local, ../../../klaviyo-swift-sdk, else podspec version
+        - A branch name or commit hash gives a dev pin
+        - Default: the version already in the podspecs. --local leaves iOS unchanged
 
   -s, --skip-pod-install
       Skip running 'pod install' after iOS configuration
@@ -52,7 +54,6 @@ function is_release_version() {
 
 # Default SDK paths
 DEFAULT_ANDROID_SDK_PATH="../../klaviyo-android-sdk"
-DEFAULT_IOS_SDK_PATH="../../../klaviyo-swift-sdk"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Parse command line arguments
@@ -208,9 +209,8 @@ if [[ "$is_local" == false && -z "$android_value" && -z "$ios_value" ]]; then
       android_value="${android_value:-$DEFAULT_ANDROID_SDK_PATH}"
       echo
 
-      echo "A relative path should be relative to ./example/ios"
-      read -rp "Enter the relative path to klaviyo-swift-sdk (default: $DEFAULT_IOS_SDK_PATH): " ios_value
-      ios_value="${ios_value:-$DEFAULT_IOS_SDK_PATH}"
+      echo "iOS cannot use a local path with the SwiftPM link; leaving iOS unchanged."
+      ios_value="skip"
       ;;
     "$remote_option")
       read -rp "Enter the Android SDK version, branch, or commit hash (default: gradle.properties): " android_value
@@ -245,7 +245,10 @@ else
   if [[ "$is_local" == true ]]; then
     # Local flag: "default" means local paths
     [[ "$android_value" == "default" ]] && android_value="$DEFAULT_ANDROID_SDK_PATH"
-    [[ "$ios_value" == "default" ]] && ios_value="$DEFAULT_IOS_SDK_PATH"
+    if [[ "$ios_value" == "default" ]]; then
+      ios_value="skip"
+      echo "Note: iOS cannot use a local path with the SwiftPM link, leaving iOS unchanged."
+    fi
   else
     # No local flag: "default" means gradle.properties for Android, podspec for iOS
     [[ "$android_value" == "default" ]] && android_value="gradle.properties"
@@ -351,95 +354,54 @@ $saved_comment $cached_version
   echo "You should clean/sync gradle now in the IDE."
 }
 
-# Reusable function to configure the podfile for requested dependency
+# Reusable function to configure the native iOS SDK requested for the SwiftPM link.
+# Two files declare the requirement through `klaviyo_swift_version` / `klaviyo_swift_requirement`:
+# the SDK podspec and the extension helper (ios/klaviyo_extension_spm.rb).
 function configure_pods() {
   swift_sdk_version="$1"
-  local podspec="./klaviyo-react-native-sdk.podspec"
-  local podfile="./example/ios/Podfile"
+  local podspecs=(
+    "./klaviyo-react-native-sdk.podspec"
+    "./ios/klaviyo_extension_spm.rb"
+  )
 
-  # Delete overridden dependencies first, if any
-  sed -i '' "/pod 'KlaviyoCore'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoSwift'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoForms'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoLocation'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoSwiftExtension'/d" "$podfile"
-
-  # Restore podspec
-  sed -i '' 's/\(s\.dependency "KlaviyoSwift"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoForms"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoLocation"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
-
-  # Locate Extension target marker and prepare newline literal for sed insertions
-  local nl=$'\n'
-  local ext_marker_line
-  ext_marker_line=$(grep -n "# Insert override klaviyo-swift-sdk extension pod below this line when needed" "$podfile" | cut -d: -f1)
-
-  if [[ "$swift_sdk_version" == "podspec" ]] || is_release_version "$swift_sdk_version"; then
-    # Restore default extension pod entry (deleted above with the main pods)
-    sed -i '' "${ext_marker_line}a\\${nl}  pod 'KlaviyoSwiftExtension'${nl}" "$podfile"
-
-    if [[ "$swift_sdk_version" == "podspec" ]]; then
-      echo "Restored to $podspec"
-      return
-    fi
-
-    local dep
-    for dep in KlaviyoSwift KlaviyoForms KlaviyoLocation; do
-      sed -i '' -E "s/(s\\.dependency \"$dep\")( ##)?, \"[^\"]*\"/\\1/" "$podspec"
-      sed -i '' -E "s/(s\\.dependency \"$dep\")\$/\\1, \"$swift_sdk_version\"/" "$podspec"
-      if ! grep -qE "s\\.dependency \"$dep\", \"$swift_sdk_version\"" "$podspec"; then
-        echo "Error: failed to pin $dep to $swift_sdk_version in $podspec." >&2
-        exit 1
-      fi
-    done
-    echo "Pinned KlaviyoSwift, KlaviyoForms, and KlaviyoLocation to $swift_sdk_version in $podspec"
+  if [[ "$swift_sdk_version" == "podspec" ]]; then
+    echo "iOS: leaving the native SDK requirement as it is in the podspecs"
     return
   fi
 
-  # Comment out podspec version
-  sed -i '' 's/\(s\.dependency "KlaviyoSwift"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoForms"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoLocation"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
-  echo "Commented out version constraints in $podspec for local development"
-
-  # List of dependencies
-  dependencies=("KlaviyoCore" "KlaviyoSwift" "KlaviyoForms" "KlaviyoLocation")
-
-  # Find the line number of the target block
-  target_line=$(grep -n "# Insert override klaviyo-swift-sdk pods below this line when needed" "$podfile" | cut -d: -f1)
-
-  for dependency in "${dependencies[@]}"; do
-    if [[ "$swift_sdk_version" =~ ^(\./|\.\./).* ]]; then
-      # Relative file path
-      podfile_entry="pod '$dependency', :path => '$swift_sdk_version'"
-    elif [[ "$swift_sdk_version" =~ ^[a-f0-9]{7,40}$ ]]; then
-      # Commit hash
-      podfile_entry="pod '$dependency', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '$swift_sdk_version'"
-    else
-      # Assume a git branch name
-      podfile_entry="pod '$dependency', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => '$swift_sdk_version'"
-    fi
-
-    nl=$'\n'
-    sed -i '' "${target_line}a\\${nl}  $podfile_entry${nl}" "$podfile"
-    echo "Added $dependency dependency to $podfile"
-    target_line=$((target_line + 1)) # Increment target line for next insertion
-  done
-
-  # Insert KlaviyoSwiftExtension override into the Extension target (separate marker)
-  local ext_entry
-  if [[ "$swift_sdk_version" =~ ^(\./|\.\./).* ]]; then
-    ext_entry="pod 'KlaviyoSwiftExtension', :path => '$swift_sdk_version'"
+  local requirement version_line
+  if is_release_version "$swift_sdk_version"; then
+    version_line="  klaviyo_swift_version = \"$swift_sdk_version\""
+    requirement='{ kind: "exactVersion", version: klaviyo_swift_version }'
+  elif [[ "$swift_sdk_version" =~ ^(\./|\.\./|/).* ]]; then
+    echo "Error: a local path is not supported yet for the SwiftPM link; push a branch or commit and pass that." >&2
+    exit 1
   elif [[ "$swift_sdk_version" =~ ^[a-f0-9]{7,40}$ ]]; then
-    ext_entry="pod 'KlaviyoSwiftExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '$swift_sdk_version'"
+    version_line="  klaviyo_swift_version = \"$swift_sdk_version\""
+    requirement='{ kind: "revision", revision: klaviyo_swift_version }'
   else
-    ext_entry="pod 'KlaviyoSwiftExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :branch => '$swift_sdk_version'"
+    version_line="  klaviyo_swift_version = \"$swift_sdk_version\""
+    requirement='{ kind: "branch", branch: klaviyo_swift_version }'
   fi
 
-  # Re-locate marker since main target overrides shifted line numbers
-  ext_marker_line=$(grep -n "# Insert override klaviyo-swift-sdk extension pod below this line when needed" "$podfile" | cut -d: -f1)
-  sed -i '' "${ext_marker_line}a\\${nl}  $ext_entry${nl}" "$podfile"
-  echo "Added KlaviyoSwiftExtension dependency to $podfile"
+  local spec
+  for spec in "${podspecs[@]}"; do
+    if ! grep -qE '^[[:space:]]*klaviyo_swift_version[[:space:]]*=' "$spec" || ! grep -qE '^[[:space:]]*klaviyo_swift_requirement[[:space:]]*=' "$spec"; then
+      echo "Error: $spec has no klaviyo_swift_version / klaviyo_swift_requirement lines to edit." >&2
+      exit 1
+    fi
+    # Keep the replacement text free of sed metacharacters: branch names may contain '/' and '&'.
+    SDK_VERSION_LINE="$version_line" SDK_REQUIREMENT="  klaviyo_swift_requirement = $requirement" \
+      ruby -i -pe '
+        $_ = ENV["SDK_VERSION_LINE"] + "\n" if $_ =~ /^\s*klaviyo_swift_version\s*=/
+        $_ = ENV["SDK_REQUIREMENT"] + "\n" if $_ =~ /^\s*klaviyo_swift_requirement\s*=/
+      ' "$spec"
+    echo "Set native iOS SDK requirement to '$swift_sdk_version' in $spec"
+  done
+
+  if ! is_release_version "$swift_sdk_version"; then
+    echo "Note: '$swift_sdk_version' is a dev pin, so .github/scripts/check-native-pins.sh will fail until you pin a released version."
+  fi
 }
 
 # Execute configuration based on values
@@ -451,18 +413,15 @@ fi
 if [[ "$ios_value" != "skip" ]]; then
   configure_pods "$ios_value"
 
-  # Refresh the Klaviyo pods. `pod update <names>` (vs plain `pod install`) is
-  # required because configure-sdk.sh is in the business of *changing* the pod
-  # source for those pods (podspec ↔ branch ↔ commit ↔ local path), and plain
-  # `pod install` refuses to bridge a Podfile.lock pin against a different
-  # source. Updating only the Klaviyo pods leaves the rest of Podfile.lock
-  # alone so unrelated deps (RN, Firebase, etc.) don't churn.
+  # The native SDK now comes from Swift Package Manager through spm_dependency, so there are no
+  # Klaviyo CocoaPods to update. Re-running `pod install` regenerates the Pods project with the new
+  # SwiftPM requirement; Xcode resolves the package when it builds.
   if [[ "$skip_pod_install" == true ]]; then
-    echo "Skipped pod refresh"
+    echo "Skipped pod install"
   else
-    echo "Running 'pod update' for Klaviyo pods..."
+    echo "Running 'pod install'..."
     cd ./example/ios || { echo "Error: Directory ./example/ios not found."; exit 1; }
-    bundle exec pod update KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension
-    echo "Pod refresh completed successfully."
+    bundle exec pod install
+    echo "Pod install completed successfully."
   fi
 fi

@@ -38,8 +38,17 @@ repository and provide version numbers of your react-native dependencies.
      platform :ios, min_ios_version_supported
      ```
 
-2. If the command `pod install` is outputting version mismatch errors for `KlaviyoSwift`, please
-   run `pod update KlaviyoSwift` as indicated in the error message to update your local pods spec repo.
+2. The native Klaviyo iOS SDK comes from Swift Package Manager, not from CocoaPods, so there is no
+   `KlaviyoSwift` pod to update. If `pod install` fails saying `spm_dependency` is not provided, upgrade
+   React Native to 0.76 or later. If you added a `pod 'KlaviyoSwift'` (or Forms, Location, Core or SwiftExtension) line to your
+   Podfile earlier, remove it: it pulls a second copy and the build fails with "Redefinition of module".
+
+### `No such module 'KlaviyoSwiftExtension'` in the notification service extension
+
+The extension target does not have the package linked. This SDK links the native Klaviyo SDK into your app
+target only. Link `KlaviyoSwiftExtension` into the extension with the Podfile helper or in Xcode, as described
+in [Notification service extension](README.md#notification-service-extension-rich-push-and-badge-count). If you
+still have `pod 'KlaviyoSwiftExtension'` in the extension's Podfile target, remove it.
 
 ### `UNUserNotificationCenter` delegate methods not being called
 
@@ -114,4 +123,3 @@ This might have no impact on your use case, but is something to consider when de
 ### iOS Geofencing Events not Firing
 
 The delivery of geofence events to the Klaviyo SDK requires registering for geofences in the native iOS layer in `didFinishLaunchingWithOptions`. If you only call `Klaviyo.registerGeofencing()` in the React Native layer or any later in the lifecycle, triggered enter/exit events may not get delivered in a reliable manner as the native monitoring service relies on that AppDelegate entry point.
-

@@ -15,6 +15,7 @@
   - [Installation](#installation)
     - [Android](#android-1)
     - [iOS](#ios-1)
+      - [Notification service extension (rich push and badge count)](#notification-service-extension-rich-push-and-badge-count)
   - [Initialization](#initialization)
     - [React Native Initialization](#react-native-initialization)
     - [Native Initialization](#native-initialization)
@@ -135,7 +136,59 @@ Install [Cocoapods](https://cocoapods.org/) if you have not already.
 pod install
 ```
 
-You may also need to run `pod update` or `pod install --repo-update` after updating your SDK version.
+The native Klaviyo iOS SDK is added through Swift Package Manager by this package's podspec
+(`spm_dependency`), so you do not add any Klaviyo pods to your Podfile. This SDK supports React Native 0.76+.
+On a React Native version that has no `spm_dependency` (below 0.75), `pod install` stops with an error.
+
+Because the SDK is resolved by Xcode, you can `import KlaviyoSwift` in your app target as usual.
+Run `pod install` again after updating the SDK version.
+
+#### Notification service extension (rich push and badge count)
+
+If your app has a notification service extension, for rich push media or badge counts, the extension
+needs `KlaviyoSwiftExtension` linked into it. This SDK links the native Klaviyo SDK into your **app target**
+for you. It cannot reach your **extension target**, because an extension is a separate target in your Xcode
+project and only the targets you list in your Podfile or Xcode project get dependencies. Link it into the
+extension with one of the two options below. Do not add `pod 'KlaviyoSwiftExtension'` to the extension's
+Podfile target: that pod is not published for new versions, so it would install an old copy.
+
+Then write the extension's `NotificationService` class as described in the
+[Swift SDK instructions](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#installation).
+
+**Option 1: Podfile helper (recommended).** Add two lines to your Podfile. The helper does the Xcode steps
+in Option 2 for you each time you run `pod install`:
+
+```ruby
+# At the top of ios/Podfile
+require_relative '../node_modules/klaviyo-react-native-sdk/ios/klaviyo_extension_spm'
+
+# Inside your existing post_install block
+post_install do |installer|
+  # ... your existing post_install code ...
+  klaviyo_link_extension_spm(installer, 'YourNotificationServiceExtension')
+end
+```
+
+Replace `YourNotificationServiceExtension` with the exact name of the extension target in Xcode. The helper
+raises an error naming the target if it can't find it. It uses the same native SDK version as this SDK, so
+you don't set a version, and running it again does not add duplicates.
+
+**Option 2: Add the package in Xcode yourself.** Use this if you would rather not run a Podfile helper.
+
+1. Find the native SDK version this SDK uses: open
+   `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec` and read `klaviyo_swift_version`.
+2. Open your project's `.xcworkspace` in Xcode.
+3. Select your app's project in the navigator, then select the project (not a target) in the editor, and open
+   the **Package Dependencies** tab.
+4. Click **+** and enter `https://github.com/klaviyo/klaviyo-swift-sdk.git` in the search field.
+5. Set **Dependency Rule** to **Exact Version** and enter the version from step 1. Click **Add Package**.
+6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`.
+   Leave the other products set to **None**, because the app target already gets them from this SDK.
+7. Click **Add Package**.
+
+Use the exact version from step 1. If the version you add here differs from the one this SDK uses, Xcode
+can't resolve both and reports a package dependency conflict. Whenever you upgrade this SDK, update the
+version here to match. Build the extension scheme to confirm: `import KlaviyoSwiftExtension` should compile.
 
 ## Initialization
 
@@ -540,7 +593,9 @@ RN Firebase keeps receiving messages with this in place. It handles incoming mes
 #### Rich Push
 
 [Rich Push](https://help.klaviyo.com/hc/en-us/articles/16917302437275) is the ability to add images (and video for iOS) to
-push notification messages. On iOS, you will need to implement an extension service to attach media to notifications.
+push notification messages. On iOS, you will need to implement an extension service to attach media to notifications, and link
+`KlaviyoSwiftExtension` into it as described in
+[Notification service extension](#notification-service-extension-rich-push-and-badge-count).
 No additional setup is needed to support rich push on Android.
 
 - [Android](https://github.com/klaviyo/klaviyo-android-sdk#Rich-Push)
@@ -558,7 +613,9 @@ A notification can include up to 3 buttons. No additional SDK setup is required.
 #### Badge Count
 
 Klaviyo supports setting or incrementing the badge count on iOS when you send a push notification.
-To enable this functionality, you will need to implement a notification service extension and app group
+To enable this functionality, you will need to implement a notification service extension (linking
+`KlaviyoSwiftExtension` into it as described in
+[Notification service extension](#notification-service-extension-rich-push-and-badge-count)) and app group
 as detailed in the [Swift SDK installation instructions](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#installation).
 See the [badge count documentation](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#badge-count) for more details and the example app for reference.
 Android automatically handles badge counts, and no additional setup is needed.
