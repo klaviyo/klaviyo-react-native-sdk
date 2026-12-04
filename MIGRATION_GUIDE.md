@@ -13,20 +13,12 @@ links the native iOS SDK through Swift Package Manager (`spm_dependency` in the 
   `spm_dependency` (below 0.75), `pod install` stops with an error.
 - Remove any `pod 'KlaviyoSwift'`, `pod 'KlaviyoForms'`, `pod 'KlaviyoLocation'` or `pod 'KlaviyoCore'` lines
   from your Podfile. Leaving them in adds a second copy and fails the build with "Redefinition of module".
-- If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` from its Podfile target
-  and link the Swift package product into the extension instead. Either call the helper this SDK ships, in
-  your Podfile:
-
-  ```ruby
-  require_relative '../node_modules/klaviyo-react-native-sdk/ios/klaviyo_extension_spm'
-
-  post_install do |installer|
-    klaviyo_link_extension_spm(installer, 'YourNotificationServiceExtension')
-  end
-  ```
-
-  (add the call to your existing `post_install`), or add the `KlaviyoSwiftExtension` package product to the
-  extension target in Xcode. Expo apps get this from the Klaviyo Expo plugin.
+- If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` from its Podfile target.
+  This SDK links the native SDK into your app target but not into the extension, so link it into the
+  extension yourself, either with the Podfile helper this SDK ships or by adding the package in Xcode. The
+  steps for both are in the README under
+  [Notification service extension](README.md#notification-service-extension-rich-push-and-badge-count).
+  Expo apps get this from the Klaviyo Expo plugin.
 
 - Run `pod install`.
 
