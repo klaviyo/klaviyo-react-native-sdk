@@ -164,8 +164,8 @@ Package Manager, and this SDK will switch to it in its next major version.
    end
    ```
 
-   Left unversioned, the pod resolves to the newest version in the source, which drifts ahead of this SDK's version
-   in later releases.
+   Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version
+   in later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
 
 If you skip step 1, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
 KlaviyoSwift`. `pod repo update` does not fix it. See [Troubleshooting](Troubleshooting.md#cocoapods-installation-issues).

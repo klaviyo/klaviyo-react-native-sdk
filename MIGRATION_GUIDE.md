@@ -24,12 +24,22 @@ source 'https://cdn.cocoapods.org/'
 KlaviyoSwift`. `pod repo update` does not fix it.
 - Keep both lines. Declaring a `source` turns off CocoaPods' default trunk source, so the second line keeps it for
   your other pods.
-- If you have a notification service extension, pin its `pod 'KlaviyoSwiftExtension'` to the native version this SDK
-  uses (the `KlaviyoSwift` dependency in the SDK's podspec). Left unversioned, it resolves to the newest version in
-  the source and will drift ahead of this SDK's version in later releases.
-- Expo apps: recent versions of the Klaviyo Expo plugin write these lines for you at prebuild.
+- Expo apps: the Klaviyo Expo plugin writes these lines for you at prebuild from version 1.2.0.
 - After the May 2027 release, new native releases are published only through Swift Package Manager, and this SDK
   will switch to it in its next major version.
+
+If you have a notification service extension, pin its `KlaviyoSwiftExtension` pod to the native version this SDK uses.
+Read the version from the `KlaviyoSwift` dependency in
+`node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
+
+```ruby
+target 'YourNotificationServiceExtension' do
+  pod 'KlaviyoSwiftExtension', 'X.Y.Z' # the version from the podspec
+end
+```
+
+Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version in
+later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
 
 ## Migrating to v2.5.0
 
