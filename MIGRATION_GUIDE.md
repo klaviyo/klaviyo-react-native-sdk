@@ -2,6 +2,35 @@
 
 This guide outlines how developers can migrate from older versions of our SDK to newer ones.
 
+## Migrating to v2.8.0
+
+### iOS: add Klaviyo's CocoaPods source to your Podfile
+
+This version needs native Klaviyo iOS SDK 5.7.0. CocoaPods trunk is read-only and stopped at 5.6.0, so trunk cannot
+supply it. Native releases after 5.6.0 are served from the `Specs/` folder of the
+[klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, which CocoaPods can use as a source,
+until the May 2027 release.
+
+Add these two lines at the top of `ios/Podfile`, above any `target`, then run `pod install` in the `ios` directory
+(or `pod update KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension` if the project is already
+locked to an earlier native version):
+
+```ruby
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+```
+
+- Without the lines, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
+KlaviyoSwift`. `pod repo update` does not fix it.
+- Keep both lines. Declaring a `source` turns off CocoaPods' default trunk source, so the second line keeps it for
+  your other pods.
+- If you have a notification service extension, pin its `pod 'KlaviyoSwiftExtension'` to the native version this SDK
+  uses (the `KlaviyoSwift` dependency in the SDK's podspec). Left unversioned, it resolves to the newest version in
+  the source and will drift ahead of this SDK's version in later releases.
+- Expo apps: recent versions of the Klaviyo Expo plugin write these lines for you at prebuild.
+- After the May 2027 release, new native releases are published only through Swift Package Manager, and this SDK
+  will switch to it in its next major version.
+
 ## Migrating to v2.5.0
 
 ### Android's `automatic_push_token_forwarding` flag is now three-valued
