@@ -32,7 +32,7 @@ OPTIONS:
         - A filepath to a local klaviyo-swift-sdk checkout gives an internal dev link that sees uncommitted
           native edits, also through Swift Package Manager (the path is stored as an absolute path in the
           podspec and helper)
-        - Default: the version already in the podspecs. --local leaves iOS unchanged
+        - Default: If --local, ../klaviyo-swift-sdk, else the version already in the podspecs
 
   -s, --skip-pod-install
       Skip running 'pod install' after iOS configuration
@@ -403,6 +403,7 @@ function configure_pods() {
     fi
     # Keep the replacement text free of sed metacharacters: branch names may contain '/' and '&'.
     # A local path leaves the version and requirement as they are, because the requirement is ignored.
+    # shellcheck disable=SC2016  # `$_` is Ruby's current line, not a shell variable
     SDK_VERSION_LINE="$version_line" SDK_REQUIREMENT="  klaviyo_swift_requirement = $requirement" \
     SDK_URL_LINE="  klaviyo_swift_url = \"$sdk_url\"" \
       ruby -i -pe '
