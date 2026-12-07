@@ -86,19 +86,37 @@ yarn example android
 
 #### Developing with Local/Unreleased SDK dependencies
 
-The `configure-sdk.sh` script configures the SDK to use target local or remote versions of the
-native Android and iOS SDKs. Essential for testing changes across all three SDKs during development.
+The `configure-sdk.sh` script configures which native Android and iOS SDK versions the example uses.
+Essential for testing changes across all three SDKs during development.
+
+On iOS the native SDK is installed as CocoaPods by default: exact pins, served from the `Specs/` folder of
+klaviyo-swift-sdk (the example Podfile lists the two source lines). Swift Package Manager is an opt-in
+(`KLAVIYO_NATIVE_VIA_SPM=true`: `spm_dependency` in the podspec, and `ios/klaviyo_extension_spm.rb`, which links the
+extension target) and is the only way to use an unreleased native version. `--ios` sets the example Podfile's switch
+for you:
+
+- **Release:** `--ios 5.7.0`. CocoaPods, the default. It needs the native tag and `Specs/` on the default branch.
+- **Branch or commit:** Swift Package Manager, resolved from GitHub, so it must be pushed. Uncommitted native changes
+  are not visible.
 
 ```bash
-# Configure both platforms to default local paths
+# Configure the Android SDK at its default local path (iOS is left unchanged)
 ./configure-sdk.sh -l
 
-# Optionally override the path, or specify whether to configure android or iOS only
+# Optionally override the path
 ./configure-sdk.sh -l -a ../klaviyo-android-sdk-worktree
 
-# Configure specific remote dependency by version, commit hash, or branch name
-./configure-sdk.sh -r --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
+# Configure a remote dependency by version, commit hash, or branch name
+./configure-sdk.sh --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
 ```
+
+In Swift Package Manager mode, `pod install` links the package into the example's extension target in the Xcode project,
+and that change to `project.pbxproj` stays after you switch back. Don't commit it, and discard it with
+`git checkout -- example/ios/KlaviyoReactNativeSdkExample.xcodeproj` before installing a release pin.
+
+Release builds must pin released versions: `.github/scripts/check-native-pins.sh` fails on a branch or commit pin,
+on any Klaviyo CocoaPods dependency other than exact pins, and when the example Podfile opts in to Swift Package
+Manager.
 
 ## UI test IDs
 

@@ -42,6 +42,13 @@ later releases. The example app's Podfile (`example/ios/Podfile`) shows the exte
 Then run `pod install` in the `ios` directory. If the project is already locked to an earlier native version, run
 `pod update` with only the Klaviyo pods your Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
 
+### Optional: try Swift Package Manager now
+
+Swift Package Manager becomes the default in this SDK's next major version. To try it now, follow
+[Opt in to Swift Package Manager](README.md#opt-in-to-swift-package-manager-early-access) in the README. It needs
+React Native 0.76+, does not use the `source` lines, and changes how a notification service extension is linked.
+Expo apps cannot opt in yet.
+
 ## Migrating to v2.5.0
 
 ### Android's `automatic_push_token_forwarding` flag is now three-valued

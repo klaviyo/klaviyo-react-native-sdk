@@ -15,6 +15,7 @@
   - [Installation](#installation)
     - [Android](#android-1)
     - [iOS](#ios-1)
+      - [Opt in to Swift Package Manager (early access)](#opt-in-to-swift-package-manager-early-access)
   - [Initialization](#initialization)
     - [React Native Initialization](#react-native-initialization)
     - [Native Initialization](#native-initialization)
@@ -168,6 +169,73 @@ Package Manager, and this SDK will switch to it in its next major version.
 
 If you skip step 1, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
 KlaviyoSwift`. `pod repo update` does not fix it. See [Troubleshooting](Troubleshooting.md#cocoapods-installation-issues).
+
+#### Opt in to Swift Package Manager (early access)
+
+Swift Package Manager becomes this SDK's default way to install the native SDK in its next major version. You can opt
+in now. The podspec then links the native SDK through `spm_dependency`, so you do not need the two `source` lines, and
+Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_dependency` arrives in 0.75). Expo apps
+cannot opt in yet.
+
+1. Add this line at the top of `ios/Podfile`:
+
+   ```ruby
+   ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'true'
+   ```
+
+2. Remove any `pod 'KlaviyoSwift'`, `pod 'KlaviyoForms'`, `pod 'KlaviyoLocation'` or `pod 'KlaviyoCore'` lines you added
+   yourself. Leaving them adds a second copy and fails the build with "Redefinition of module".
+3. If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` from its Podfile target and link
+   the package into the extension with one of the two options below. This SDK links the native SDK into your **app
+   target** for you, but it cannot reach your **extension target**: an extension is a separate target in your Xcode
+   project, and only the targets you list get dependencies.
+4. Run `pod install`. `import KlaviyoSwift` works in your app target as usual.
+
+**Extension option 1: Podfile helper (recommended).** Add two lines to your Podfile. The helper does the Xcode steps in
+option 2 for you each time you run `pod install`:
+
+```ruby
+# At the top of ios/Podfile
+require_relative '../node_modules/klaviyo-react-native-sdk/ios/klaviyo_extension_spm'
+
+# Inside your existing post_install block
+post_install do |installer|
+  # ... your existing post_install code ...
+  klaviyo_link_extension_spm(installer, 'YourNotificationServiceExtension')
+end
+```
+
+Replace `YourNotificationServiceExtension` with the exact name of the extension target in Xcode. The helper raises an
+error naming the target if it can't find it. It uses the same native SDK version as this SDK, so you don't set a
+version, and running it again does not add duplicates.
+
+**Extension option 2: add the package in Xcode yourself.**
+
+1. Find the native SDK version this SDK uses: open
+   `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec` and read `klaviyo_swift_version`.
+2. Open your project's `.xcworkspace` in Xcode.
+3. Select your app's project in the navigator, then select the project (not a target) in the editor, and open the
+   **Package Dependencies** tab.
+4. Click **+** and enter `https://github.com/klaviyo/klaviyo-swift-sdk.git` in the search field.
+5. Set **Dependency Rule** to **Exact Version** and enter the version from step 1. Click **Add Package**.
+6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`. Leave the other
+   products set to **None**, because the app target already gets them from this SDK.
+7. Click **Add Package**.
+
+Use the exact version from step 1. If the version you add differs from the one this SDK uses, Xcode can't resolve both
+and reports a package dependency conflict. Update it whenever you upgrade this SDK.
+
+Then write the extension's `NotificationService` class as described in the
+[Swift SDK instructions](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#installation).
+
+What to know:
+
+- Do not link the package and keep `pod 'KlaviyoSwiftExtension'` in the extension's Podfile target. That links the
+  native SDK twice and fails with duplicate symbol errors. Pod install prints a warning if the pod is still there.
+- Only this opt-in can use a branch or commit of the native SDK, which is for internal development.
+- To go back to the CocoaPods default: remove the `ENV` line, remove the `klaviyo_link_extension_spm` call and the
+  `klaviyo-swift-sdk` package from your extension target in Xcode (both the helper and the manual steps leave the
+  package linked in your `.xcodeproj`), then follow the CocoaPods steps above, including the extension's pod.
 
 ## Initialization
 
