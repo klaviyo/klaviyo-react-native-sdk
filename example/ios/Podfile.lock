@@ -1992,11 +1992,11 @@ DEPENDENCIES:
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - klaviyo-react-native-sdk (from `../..`)
-  - KlaviyoCore (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoForms (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoLocation (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoSwift (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
-  - KlaviyoSwiftExtension (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, branch `rel/5.7.0`)
+  - KlaviyoCore (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, commit `acff9e88ac4397297eba22b15758c6c763190faf`)
+  - KlaviyoForms (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, commit `acff9e88ac4397297eba22b15758c6c763190faf`)
+  - KlaviyoLocation (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, commit `acff9e88ac4397297eba22b15758c6c763190faf`)
+  - KlaviyoSwift (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, commit `acff9e88ac4397297eba22b15758c6c763190faf`)
+  - KlaviyoSwiftExtension (from `https://github.com/klaviyo/klaviyo-swift-sdk.git`, commit `acff9e88ac4397297eba22b15758c6c763190faf`)
   - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
   - RCTRequired (from `../node_modules/react-native/Libraries/Required`)
   - RCTSwiftUI (from `../node_modules/react-native/ReactApple/RCTSwiftUI`)
@@ -2100,19 +2100,19 @@ EXTERNAL SOURCES:
   klaviyo-react-native-sdk:
     :path: "../.."
   KlaviyoCore:
-    :branch: rel/5.7.0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoForms:
-    :branch: rel/5.7.0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoLocation:
-    :branch: rel/5.7.0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwift:
-    :branch: rel/5.7.0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwiftExtension:
-    :branch: rel/5.7.0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   RCTDeprecation:
     :path: "../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation"
@@ -2273,19 +2273,19 @@ EXTERNAL SOURCES:
 
 CHECKOUT OPTIONS:
   KlaviyoCore:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoForms:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoLocation:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwift:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwiftExtension:
-    :commit: aff9298d6dd937aae38059d1a7c200d752c8c4e0
+    :commit: acff9e88ac4397297eba22b15758c6c763190faf
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
 
 SPEC CHECKSUMS:
@@ -2387,6 +2387,6 @@ SPEC CHECKSUMS:
   RNScreens: d0b84395f70841b48de7af26e45704ed4a24c62e
   Yoga: 9690ea6ce9c77aee633f4815cc42202c701edbd8
 
-PODFILE CHECKSUM: ef33e68203922c40a644d96f72f91d68db7bb9d5
+PODFILE CHECKSUM: 9dfcb32e56ade7617f3823775590d75a623b3710
 
 COCOAPODS: 1.16.2
