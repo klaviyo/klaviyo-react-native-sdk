@@ -45,6 +45,12 @@ EXAMPLES:
 EOF
 }
 
+# In-place sed that works with both BSD (macOS) and GNU (Linux) sed.
+sed_inplace() {
+  local file="${@: -1}"
+  sed -i.bak "$@" && rm -f "$file.bak"
+}
+
 # Matches the released-version regex in .github/scripts/check-native-pins.sh
 function is_release_version() {
   [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$ ]]
@@ -277,7 +283,7 @@ function configure_android_local_properties() {
     echo "localCompositeBuild=$enabled" >> "$local_properties_file"
     echo "Added localCompositeBuild=$enabled to $local_properties_file"
   else
-    sed -i '' "s/^localCompositeBuild=.*/localCompositeBuild=$enabled/" "$local_properties_file"
+    sed_inplace "s/^localCompositeBuild=.*/localCompositeBuild=$enabled/" "$local_properties_file"
     echo "Updated localCompositeBuild to $enabled in $local_properties_file"
   fi
 
@@ -287,7 +293,7 @@ function configure_android_local_properties() {
       echo "localSdkPath=$sdk_path" >> "$local_properties_file"
       echo "Added localSdkPath=$sdk_path to $local_properties_file"
     else
-      sed -i '' "s|^localSdkPath=.*|localSdkPath=$sdk_path|" "$local_properties_file"
+      sed_inplace "s|^localSdkPath=.*|localSdkPath=$sdk_path|" "$local_properties_file"
       echo "Updated localSdkPath to $sdk_path in $local_properties_file"
     fi
   fi
@@ -306,9 +312,9 @@ function configure_android_gradle() {
   if grep -q "^$saved_comment" "$property_file"; then
     cached_version=$(grep "^$saved_comment" "$property_file" | sed "s/^$saved_comment //")
     # Remove the saved comment line
-    sed -i '' "/^$saved_comment/d" "$property_file"
+    sed_inplace "/^$saved_comment/d" "$property_file"
     # Update the property value
-    sed -i '' "s|^$property_key=.*|$property_key=$cached_version|" "$property_file"
+    sed_inplace "s|^$property_key=.*|$property_key=$cached_version|" "$property_file"
   else
     cached_version=$(grep "^$property_key=" "$property_file" | cut -d'=' -f2)
   fi
@@ -341,12 +347,12 @@ function configure_android_gradle() {
 
   # Add saved comment above the property
   if [[ "$save_cached" == true ]]; then
-    sed -i '' "/^$property_key=/i\\
+    sed_inplace "/^$property_key=/i\\
 $saved_comment $cached_version
 " "$property_file"
   fi
 
-  sed -i '' "s|^$property_key=.*|$property_key=$android_sdk_version|" "$property_file"
+  sed_inplace "s|^$property_key=.*|$property_key=$android_sdk_version|" "$property_file"
 
   echo "You should clean/sync gradle now in the IDE."
 }
@@ -358,16 +364,16 @@ function configure_pods() {
   local podfile="./example/ios/Podfile"
 
   # Delete overridden dependencies first, if any
-  sed -i '' "/pod 'KlaviyoCore'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoSwift'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoForms'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoLocation'/d" "$podfile"
-  sed -i '' "/pod 'KlaviyoSwiftExtension'/d" "$podfile"
+  sed_inplace "/pod 'KlaviyoCore'/d" "$podfile"
+  sed_inplace "/pod 'KlaviyoSwift'/d" "$podfile"
+  sed_inplace "/pod 'KlaviyoForms'/d" "$podfile"
+  sed_inplace "/pod 'KlaviyoLocation'/d" "$podfile"
+  sed_inplace "/pod 'KlaviyoSwiftExtension'/d" "$podfile"
 
   # Restore podspec
-  sed -i '' 's/\(s\.dependency "KlaviyoSwift"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoForms"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoLocation"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
+  sed_inplace 's/\(s\.dependency "KlaviyoSwift"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
+  sed_inplace 's/\(s\.dependency "KlaviyoForms"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
+  sed_inplace 's/\(s\.dependency "KlaviyoLocation"\) ##, "\([^"]*\)"/\1, "\2"/' "$podspec"
 
   # Locate Extension target marker and prepare newline literal for sed insertions
   local nl=$'\n'
@@ -376,7 +382,7 @@ function configure_pods() {
 
   if [[ "$swift_sdk_version" == "podspec" ]] || is_release_version "$swift_sdk_version"; then
     # Restore default extension pod entry (deleted above with the main pods)
-    sed -i '' "${ext_marker_line}a\\${nl}  pod 'KlaviyoSwiftExtension'${nl}" "$podfile"
+    sed_inplace "${ext_marker_line}a\\${nl}  pod 'KlaviyoSwiftExtension'${nl}" "$podfile"
 
     if [[ "$swift_sdk_version" == "podspec" ]]; then
       echo "Restored to $podspec"
@@ -385,8 +391,8 @@ function configure_pods() {
 
     local dep
     for dep in KlaviyoSwift KlaviyoForms KlaviyoLocation; do
-      sed -i '' -E "s/(s\\.dependency \"$dep\")( ##)?, \"[^\"]*\"/\\1/" "$podspec"
-      sed -i '' -E "s/(s\\.dependency \"$dep\")\$/\\1, \"$swift_sdk_version\"/" "$podspec"
+      sed_inplace -E "s/(s\\.dependency \"$dep\")( ##)?, \"[^\"]*\"/\\1/" "$podspec"
+      sed_inplace -E "s/(s\\.dependency \"$dep\")\$/\\1, \"$swift_sdk_version\"/" "$podspec"
       if ! grep -qE "s\\.dependency \"$dep\", \"$swift_sdk_version\"" "$podspec"; then
         echo "Error: failed to pin $dep to $swift_sdk_version in $podspec." >&2
         exit 1
@@ -397,9 +403,9 @@ function configure_pods() {
   fi
 
   # Comment out podspec version
-  sed -i '' 's/\(s\.dependency "KlaviyoSwift"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoForms"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
-  sed -i '' 's/\(s\.dependency "KlaviyoLocation"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
+  sed_inplace 's/\(s\.dependency "KlaviyoSwift"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
+  sed_inplace 's/\(s\.dependency "KlaviyoForms"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
+  sed_inplace 's/\(s\.dependency "KlaviyoLocation"\), "\([^"]*\)"/\1 ##, "\2"/' "$podspec"
   echo "Commented out version constraints in $podspec for local development"
 
   # List of dependencies
@@ -421,7 +427,7 @@ function configure_pods() {
     fi
 
     nl=$'\n'
-    sed -i '' "${target_line}a\\${nl}  $podfile_entry${nl}" "$podfile"
+    sed_inplace "${target_line}a\\${nl}  $podfile_entry${nl}" "$podfile"
     echo "Added $dependency dependency to $podfile"
     target_line=$((target_line + 1)) # Increment target line for next insertion
   done
@@ -438,7 +444,7 @@ function configure_pods() {
 
   # Re-locate marker since main target overrides shifted line numbers
   ext_marker_line=$(grep -n "# Insert override klaviyo-swift-sdk extension pod below this line when needed" "$podfile" | cut -d: -f1)
-  sed -i '' "${ext_marker_line}a\\${nl}  $ext_entry${nl}" "$podfile"
+  sed_inplace "${ext_marker_line}a\\${nl}  $ext_entry${nl}" "$podfile"
   echo "Added KlaviyoSwiftExtension dependency to $podfile"
 }
 
