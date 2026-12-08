@@ -1,7 +1,8 @@
-import { Text, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import { useForms } from '../hooks/useForms';
 import { styles } from '../Styles';
+import { colors } from '../theme';
 import { ActionButton } from '../components/ActionButton';
 import { ConsentToggle } from '../components/ConsentToggle';
 import { ProfileTextField } from '../components/ProfileTextField';
@@ -55,6 +56,28 @@ export function FormsSection() {
           />
         </>
       )}
+      <View style={styles.profileFieldContainer}>
+        <Text style={styles.profileFieldLabel}>Form ID</Text>
+        <View style={styles.profileFieldRow}>
+          <TextInput
+            style={styles.profileFieldInput}
+            accessibilityLabel="Form ID"
+            testID="forms_manual_open_id_input"
+            placeholder="Enter a form ID"
+            placeholderTextColor={colors.placeholderText}
+            value={forms.formId}
+            onChangeText={forms.setFormId}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+      </View>
+      <ActionButton
+        title="Open Form"
+        testID="forms_manual_open_button"
+        onPress={forms.handleOpenForm}
+        disabled={!forms.formId.trim()}
+      />
       <ActionButton
         title={`Show Lifecycle Events (${forms.lifecycleEvents.length})`}
         testID="forms_show_lifecycle_events_button"

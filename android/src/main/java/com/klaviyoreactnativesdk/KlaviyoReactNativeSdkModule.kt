@@ -31,6 +31,7 @@ import com.klaviyo.forms.InAppFormsConfig
 import com.klaviyo.forms.InAppFormsFailureHandler
 import com.klaviyo.forms.endFormsPreview
 import com.klaviyo.forms.handleFormsPreviewLink
+import com.klaviyo.forms.openForm
 import com.klaviyo.forms.registerForInAppForms
 import com.klaviyo.forms.registerFormLifecycleHandler
 import com.klaviyo.forms.startFormsPreview
@@ -71,6 +72,7 @@ class KlaviyoReactNativeSdkModule(
   @Volatile private var invalidated = false
   private var formsRegistrationEpoch: String? = null
   private var formsFailureForwarder: InAppFormsFailureHandler? = null
+  private val pendingFormGatingCallbacks = ConcurrentHashMap<String, FormLifecycleEvent.FormWillDisplay>()
 
   private fun sendEvent(
     eventName: String,
@@ -294,6 +296,21 @@ class KlaviyoReactNativeSdkModule(
     UiThreadUtil.runOnUiThread {
       if (invalidated || formsGeneration.get() != generation) return@runOnUiThread
       clearFormsRegistration(unregisterIfUnowned = true)
+    }
+  }
+
+  @ReactMethod
+  fun openForm(formId: String) {
+    val generation = formsGeneration.get()
+    UiThreadUtil.runOnUiThread {
+      if (invalidated || formsGeneration.get() != generation) return@runOnUiThread
+      try {
+        Klaviyo.openForm(formId)
+      } catch (e: MissingKlaviyoModule) {
+        Registry.log.error("Forms module is not available", e)
+      } catch (e: Exception) {
+        Registry.log.error("Android unable to open form on main thread", e)
+      }
     }
   }
 
@@ -652,6 +669,12 @@ class KlaviyoReactNativeSdkModule(
                   putString("buttonLabel", event.buttonLabel)
                   putString("deepLinkUrl", event.deepLinkUrl.toString())
                 }
+
+                is FormLifecycleEvent.FormWillDisplay -> {
+                  putString("type", "formWillDisplay")
+                  putString("formType", event.formType)
+                  pendingFormGatingCallbacks[event.formId] = event
+                }
               }
             }
 
@@ -664,7 +687,23 @@ class KlaviyoReactNativeSdkModule(
   }
 
   @ReactMethod
+  fun respondToFormWillDisplay(
+    formId: String,
+    accepted: Boolean,
+  ) {
+    val event = pendingFormGatingCallbacks.remove(formId) ?: return
+    UiThreadUtil.runOnUiThread {
+      if (accepted) {
+        event.accept()
+      } else {
+        event.reject()
+      }
+    }
+  }
+
+  @ReactMethod
   fun unregisterFormLifecycleHandler() {
+    pendingFormGatingCallbacks.clear()
     UiThreadUtil.runOnUiThread {
       if (!invalidated) clearFormLifecycleHandler()
     }
