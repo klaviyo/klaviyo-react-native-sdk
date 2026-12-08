@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
-# Fails unless every Klaviyo native SDK dependency is pinned to a released
-# version: no commit SHA, branch, SNAPSHOT or local path on Android, and on iOS an
-# exactVersion requirement of a released version in the podspec and the extension
-# helper (ios/klaviyo_extension_spm.rb). The podspec may carry Klaviyo CocoaPods
-# dependencies only as exact pins to klaviyo_swift_version, the example Podfile may list
-# only the extension pod at that version, and the example must use the CocoaPods default
-# (KLAVIYO_NATIVE_VIA_SPM 'false'), because a branch or commit can only be linked through
-# Swift Package Manager.
+# Fails unless the native Klaviyo SDKs are pinned to released versions, so a release never
+# ships a branch, a commit or a local checkout.
+#
+# Android (android/gradle.properties):
+#   - KlaviyoReactNativeSdk_klaviyoAndroidSdkVersion is a released version: no commit SHA,
+#     branch, SNAPSHOT or local path.
+#
+# iOS Swift Package Manager (klaviyo-react-native-sdk.podspec and the extension helper
+# ios/klaviyo_extension_spm.rb):
+#   - klaviyo_swift_version is a released version.
+#   - klaviyo_swift_requirement is an exactVersion requirement.
+#   - The package reference uses klaviyo_swift_requirement.
+#
+# iOS CocoaPods (the default path):
+#   - The podspec lists Klaviyo pods only as s.dependency pinned exactly to klaviyo_swift_version.
+#   - The example Podfile lists only the extension pod (KlaviyoSwiftExtension), at that same version.
+#   - The example Podfile does not opt in to SPM (KLAVIYO_NATIVE_VIA_SPM stays 'false'), because
+#     a branch or commit can only be linked through SPM.
 #
 # Usage: check-native-pins.sh   (run from the repo root)
 set -euo pipefail
