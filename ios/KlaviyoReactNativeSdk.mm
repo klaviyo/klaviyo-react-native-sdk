@@ -196,6 +196,14 @@ RCT_EXPORT_METHOD(unregisterFromInAppForms) {
     });
 }
 
+RCT_EXPORT_METHOD(openForm:(NSString *)formId) {
+    NSUInteger generation = self.formsGeneration;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.formsInvalidated || self.formsGeneration != generation) return;
+        [KlaviyoBridge openForm:formId];
+    });
+}
+
 - (void)clearFormsRegistrationUnregisteringIfUnowned:(BOOL)unregisterIfUnowned {
     self.formsRegistrationEpoch = nil;
     self.formsFailureForwarder = nil;
@@ -249,6 +257,10 @@ RCT_EXPORT_METHOD(registerFormLifecycleHandler) {
             }
         }];
     });
+}
+
+RCT_EXPORT_METHOD(respondToFormWillDisplay: (NSString *)formId accepted:(BOOL)accepted) {
+    [KlaviyoBridge respondToFormWillDisplayWithFormId:formId accepted:accepted];
 }
 
 RCT_EXPORT_METHOD(unregisterFormLifecycleHandler) {

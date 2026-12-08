@@ -62,10 +62,10 @@ target 'KlaviyoReactNativeSdkExample' do
   use_frameworks! :linkage => :static
 
   # Insert override klaviyo-swift-sdk pods below this line when needed
-  pod 'KlaviyoCore', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => 'acff9e88ac4397297eba22b15758c6c763190faf'
-  pod 'KlaviyoSwift', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => 'acff9e88ac4397297eba22b15758c6c763190faf'
-  pod 'KlaviyoForms', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => 'acff9e88ac4397297eba22b15758c6c763190faf'
-  pod 'KlaviyoLocation', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => 'acff9e88ac4397297eba22b15758c6c763190faf'
+  pod 'KlaviyoCore', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '53edb9dd8a57c315cca12497fa82a01257af9c68'
+  pod 'KlaviyoSwift', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '53edb9dd8a57c315cca12497fa82a01257af9c68'
+  pod 'KlaviyoForms', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '53edb9dd8a57c315cca12497fa82a01257af9c68'
+  pod 'KlaviyoLocation', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '53edb9dd8a57c315cca12497fa82a01257af9c68'
 
   # Setup permissions for react-native-permissions
   setup_permissions([
@@ -108,6 +108,6 @@ end
 target 'KlaviyoReactNativeSdkExampleExtension' do
   use_frameworks! :linkage => :static
   # Insert override klaviyo-swift-sdk extension pod below this line when needed
-  pod 'KlaviyoSwiftExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => 'acff9e88ac4397297eba22b15758c6c763190faf'
+  pod 'KlaviyoSwiftExtension', :git => 'https://github.com/klaviyo/klaviyo-swift-sdk.git', :commit => '53edb9dd8a57c315cca12497fa82a01257af9c68'
 end
 

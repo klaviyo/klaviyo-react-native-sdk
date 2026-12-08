@@ -15,6 +15,7 @@ const MAX_LIFECYCLE_EVENTS = 100;
 const MAX_FORM_RETRIES = 2;
 
 export function useForms() {
+  const [formId, setFormId] = useState('');
   const [formsRegistered, setFormsRegistered] = useState(false);
   const [formsFailed, setFormsFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
@@ -42,6 +43,17 @@ export function useForms() {
           MAX_LIFECYCLE_EVENTS
         )
       );
+      if (event.type === 'formWillDisplay') {
+        // Uncomment to block a specific form.
+        // if (event.formId === 'FORM_ID_TO_BLOCK') {
+        //   return false;
+        // }
+        console.log(
+          `[useForms] accepting form ${event.formId} (${event.formType})`
+        );
+        return true;
+      }
+      return undefined;
     });
     return () => {
       console.log('[useForms] unsubscribing from form lifecycle events');
@@ -113,6 +125,12 @@ export function useForms() {
     }
   }, []);
 
+  const handleOpenForm = () => {
+    if (!formId.trim()) return;
+    Klaviyo.openForm(formId);
+    console.log('[useForms] open requested:', formId);
+  };
+
   const handleShowEventsModal = useCallback(() => {
     setEventsModalVisible(true);
   }, []);
@@ -131,6 +149,9 @@ export function useForms() {
     setFormsPreviewToken,
     handleApplyFormsPreviewToken,
     handleFormsPreviewEnabledChange,
+    formId,
+    setFormId,
+    handleOpenForm,
     formsRegistered,
     formsFailed,
     retriesRemaining: MAX_FORM_RETRIES - retryCount,
