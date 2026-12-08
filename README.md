@@ -143,18 +143,7 @@ Package Manager, and this SDK will switch to it in its next major version.
    Keep both lines. Declaring a `source` turns off CocoaPods' default trunk source, so the second line keeps it for
    your other pods.
 
-2. After installing the npm package, run the following command in the `ios` directory of your React Native project.
-   Install [Cocoapods](https://cocoapods.org/) if you have not already.
-
-   ```sh
-   pod install
-   ```
-
-   If your project is already locked to an earlier native version, run
-   `pod update KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension` instead (list only the
-   pods you use).
-
-3. If you have a notification service extension (for rich push or badge counts), give its Podfile target the pod at
+2. If you have a notification service extension (for rich push or badge counts), give its Podfile target the pod at
    the native version this SDK uses. Read the version from the `KlaviyoSwift` dependency in
    `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
 
@@ -166,6 +155,16 @@ Package Manager, and this SDK will switch to it in its next major version.
 
    Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version
    in later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
+
+3. After installing the npm package, run the following command in the `ios` directory of your React Native project.
+   Install [Cocoapods](https://cocoapods.org/) if you have not already.
+
+   ```sh
+   pod install
+   ```
+
+   If your project is already locked to an earlier native version, run `pod update` with only the Klaviyo pods your
+   Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
 
 If you skip step 1, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
 KlaviyoSwift`. `pod repo update` does not fix it. See [Troubleshooting](Troubleshooting.md#cocoapods-installation-issues).

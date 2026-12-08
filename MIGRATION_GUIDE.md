@@ -11,9 +11,7 @@ supply it. Native releases after 5.6.0 are served from the `Specs/` folder of th
 [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, which CocoaPods can use as a source,
 until the May 2027 release.
 
-Add these two lines at the top of `ios/Podfile`, above any `target`, then run `pod install` in the `ios` directory
-(or `pod update KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension` if the project is already
-locked to an earlier native version):
+Add these two lines at the top of `ios/Podfile`, above any `target`:
 
 ```ruby
 source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
@@ -40,6 +38,9 @@ end
 
 Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version in
 later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
+
+Then run `pod install` in the `ios` directory. If the project is already locked to an earlier native version, run
+`pod update` with only the Klaviyo pods your Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
 
 ## Migrating to v2.5.0
 
