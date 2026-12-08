@@ -128,14 +128,46 @@ See [Android Troubleshooting](Troubleshooting.md#android-troubleshooting) for po
 
 ### iOS
 
-After installing the npm package, run the following command in the `ios` directory of your React Native project.
-Install [Cocoapods](https://cocoapods.org/) if you have not already.
+CocoaPods trunk is read-only, so native Klaviyo iOS SDK releases after 5.6.0 are not published there. They are served
+from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, which
+CocoaPods can use as a source, until the May 2027 release. After that, new native releases ship only through Swift
+Package Manager, and this SDK will switch to it in its next major version.
 
-```sh
-pod install
-```
+1. Add these two lines at the top of `ios/Podfile`, above any `target`:
 
-You may also need to run `pod update` or `pod install --repo-update` after updating your SDK version.
+   ```ruby
+   source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+   source 'https://cdn.cocoapods.org/'
+   ```
+
+   Keep both lines. Declaring a `source` turns off CocoaPods' default trunk source, so the second line keeps it for
+   your other pods.
+
+2. If you have a notification service extension (for rich push or badge counts), give its Podfile target the pod at
+   the native version this SDK uses. Read the version from the `KlaviyoSwift` dependency in
+   `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
+
+   ```ruby
+   target 'YourNotificationServiceExtension' do
+     pod 'KlaviyoSwiftExtension', 'X.Y.Z' # the version from the podspec
+   end
+   ```
+
+   Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version
+   in later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
+
+3. After installing the npm package, run the following command in the `ios` directory of your React Native project.
+   Install [Cocoapods](https://cocoapods.org/) if you have not already.
+
+   ```sh
+   pod install
+   ```
+
+   If your project is already locked to an earlier native version, run `pod update` with only the Klaviyo pods your
+   Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
+
+If you skip step 1, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
+KlaviyoSwift`. `pod repo update` does not fix it. See [Troubleshooting](Troubleshooting.md#cocoapods-installation-issues).
 
 ## Initialization
 

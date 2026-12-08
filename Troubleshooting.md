@@ -38,8 +38,12 @@ repository and provide version numbers of your react-native dependencies.
      platform :ios, min_ios_version_supported
      ```
 
-2. If the command `pod install` is outputting version mismatch errors for `KlaviyoSwift`, please
-   run `pod update KlaviyoSwift` as indicated in the error message to update your local pods spec repo.
+2. If `pod install` fails with `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`,
+   the Podfile is missing Klaviyo's CocoaPods source. Native iOS SDK releases after 5.6.0 are not on CocoaPods trunk.
+   Add `source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'` and `source 'https://cdn.cocoapods.org/'` at the
+   top of `ios/Podfile` (see [iOS installation](README.md#ios-1)). `pod repo update` does not fix it. If the lines are
+   there and `pod install` still reports version mismatch errors for `KlaviyoSwift`, run `pod update KlaviyoSwift`
+   as indicated in the error message to update your local pods spec repo.
 
 ### `UNUserNotificationCenter` delegate methods not being called
 
@@ -114,4 +118,3 @@ This might have no impact on your use case, but is something to consider when de
 ### iOS Geofencing Events not Firing
 
 The delivery of geofence events to the Klaviyo SDK requires registering for geofences in the native iOS layer in `didFinishLaunchingWithOptions`. If you only call `Klaviyo.registerGeofencing()` in the React Native layer or any later in the lifecycle, triggered enter/exit events may not get delivered in a reliable manner as the native monitoring service relies on that AppDelegate entry point.
-
