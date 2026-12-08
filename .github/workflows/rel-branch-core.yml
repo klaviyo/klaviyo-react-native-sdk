@@ -17,8 +17,8 @@ on:
       steps:
         description: How many increments past the latest stable release
         required: false
-        default: 1
-        type: number
+        default: '1'
+        type: string
       version:
         description: Explicit X.Y.Z, overrides bump and steps
         required: false
