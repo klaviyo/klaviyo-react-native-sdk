@@ -129,6 +129,19 @@ jobs:
           ref: ${{ inputs.base || 'master' }}
           fetch-depth: 0
 
+      - name: Install xmllint
+        run: |
+          if command -v xmllint > /dev/null; then
+            exit 0
+          fi
+          if ! command -v apt-get > /dev/null; then
+            echo "::warning::xmllint is missing and this runner has no apt-get to install it"
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxml2-utils
+          xmllint --version
+
       - name: Set up Node.js
         if: inputs.node-version-file != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
