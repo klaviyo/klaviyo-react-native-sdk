@@ -12,8 +12,6 @@ name: Release Branch
 # That keeps a branch for the next minor release open: e.g. with 2.7.0 released it creates rel/2.8.0,
 # and no-ops until 2.8.0 is tagged, then creates rel/2.9.0 the next weekday morning.
 on:
-  push:
-    branches: [ecm/rel-branch-core-xmllint]
   workflow_dispatch:
     inputs:
       bump:
