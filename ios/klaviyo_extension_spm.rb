@@ -27,8 +27,8 @@
 # version, and it is never lowered: a newer requirement is left alone with a warning, and every
 # change is logged.
 def klaviyo_link_extension_spm(installer, extension_target_name, product: "KlaviyoSwiftExtension")
-  klaviyo_swift_version = "5.7.0"
-  klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
+  klaviyo_swift_version = "cb56848af95e1171ae537f555b448528965fe927"
+  klaviyo_swift_requirement = { kind: "revision", revision: klaviyo_swift_version }
   # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only).
   klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
 

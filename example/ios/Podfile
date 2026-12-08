@@ -1,7 +1,7 @@
 # Native Klaviyo SDK: CocoaPods from the Specs/ source below (the default, until the May 2027 release), or
 # Swift Package Manager when this is 'true'. ./configure-sdk.sh sets it: 'true' for a branch or commit,
 # 'false' for a released version.
-ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'false'
+ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'true'
 
 source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
 source 'https://cdn.cocoapods.org/'
