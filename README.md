@@ -145,7 +145,7 @@ Package Manager, and this SDK will switch to it in its next major version.
    your other pods.
 
 2. If you have a notification service extension (for rich push or badge counts), give its Podfile target the pod at
-   the native version this SDK uses. Read the version from the `KlaviyoSwift` dependency in
+   the native version this SDK uses. Read the version from `klaviyo_swift_version` in
    `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
 
    ```ruby
@@ -176,6 +176,12 @@ Swift Package Manager becomes this SDK's default way to install the native SDK i
 in now. The podspec then links the native SDK through `spm_dependency`, so you do not need the two `source` lines, and
 Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_dependency` arrives in 0.75). Expo apps
 cannot opt in yet.
+
+It has been built with static frameworks (`use_frameworks! :linkage => :static`, as the example app does) and with
+dynamic frameworks (`USE_FRAMEWORKS=dynamic`), each on the app and the extension. A project with no `use_frameworks!`
+at all, which is React Native's default template, has not been built. React Native warns "this might cause linker
+errors" whenever the linkage is not dynamic, including the static case that built cleanly here, so if you hit a linker
+error, try `USE_FRAMEWORKS=dynamic pod install`.
 
 1. Add this line at the top of `ios/Podfile`:
 

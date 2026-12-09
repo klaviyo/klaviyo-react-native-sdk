@@ -27,7 +27,7 @@ KlaviyoSwift`. `pod repo update` does not fix it.
   will switch to it in its next major version.
 
 If you have a notification service extension, pin its `KlaviyoSwiftExtension` pod to the native version this SDK uses.
-Read the version from the `KlaviyoSwift` dependency in
+Read the version from `klaviyo_swift_version` in
 `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
 
 ```ruby

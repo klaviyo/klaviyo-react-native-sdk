@@ -11,6 +11,8 @@
 #   - klaviyo_swift_version is a released version.
 #   - klaviyo_swift_requirement is an exactVersion requirement.
 #   - The package reference uses klaviyo_swift_requirement.
+#   - Both files declare the same klaviyo_swift_version, so the app and the extension never ask
+#     SwiftPM for two exact versions of one package.
 #
 # iOS CocoaPods (the default path):
 #   - The podspec lists Klaviyo pods only as s.dependency pinned exactly to klaviyo_swift_version.
@@ -71,9 +73,18 @@ for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
   fi
 done
 
+podspec_ver=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_version[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' klaviyo-react-native-sdk.podspec | head -1)
+
+# The checks above look at each file alone, so the podspec at one version and the helper at another would both
+# pass. ./configure-sdk.sh writes both, so only a hand edit does this. The app and the extension would then ask
+# SwiftPM for two exact versions of one package.
+helper_ver=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_version[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' ios/klaviyo_extension_spm.rb 2>/dev/null | head -1)
+if [ -f ios/klaviyo_extension_spm.rb ] && [ "$podspec_ver" != "$helper_ver" ]; then
+  errors+=("ios/klaviyo_extension_spm.rb: klaviyo_swift_version is '${helper_ver}', not the podspec's '${podspec_ver}'")
+fi
+
 # The example Podfile may list only the extension pod: the podspec's exact version, and only when the example is
 # not opted in to Swift Package Manager. No git, branch, commit or path overrides.
-podspec_ver=$(sed -n -E 's/^[[:space:]]*klaviyo_swift_version[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' klaviyo-react-native-sdk.podspec | head -1)
 podspec_ver_re=${podspec_ver//./\\.}
 podfile_pod_ok="^[[:space:]]*pod[[:space:]]+['\"]KlaviyoSwiftExtension['\"],[[:space:]]*['\"]${podspec_ver_re}['\"][[:space:]]+unless[[:space:]]+ENV\\['KLAVIYO_NATIVE_VIA_SPM'\\][[:space:]]*==[[:space:]]*'true'[[:space:]]*$"
 while IFS= read -r line; do
