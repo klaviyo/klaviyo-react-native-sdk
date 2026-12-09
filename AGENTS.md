@@ -114,8 +114,9 @@ next `pod install` removes the link, because the helper follows `KLAVIYO_NATIVE_
 # Both SDKs at their default local paths (../klaviyo-android-sdk, ../klaviyo-swift-sdk)
 ./configure-sdk.sh -l
 
-# Optionally override a path
-./configure-sdk.sh -l -a ../klaviyo-android-sdk-worktree -i ../klaviyo-swift-sdk-worktree
+# Optionally override a path. A relative Android path is relative to ./android, and a relative iOS path is
+# relative to this repo's root, so the same sibling directory is written differently for each
+./configure-sdk.sh -l -a ../../klaviyo-android-sdk-worktree -i ../klaviyo-swift-sdk-worktree
 
 # Configure a remote dependency by version, commit hash, or branch name
 ./configure-sdk.sh --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
