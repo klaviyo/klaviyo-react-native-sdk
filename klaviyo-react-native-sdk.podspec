@@ -29,8 +29,8 @@ Pod::Spec.new do |s|
 
   # These two lines are edited by ./configure-sdk.sh. Released builds must keep an exactVersion pin
   # (checked by .github/scripts/check-native-pins.sh).
-  klaviyo_swift_version = "rel/5.7.0"
-  klaviyo_swift_requirement = { kind: "branch", branch: klaviyo_swift_version }
+  klaviyo_swift_version = "5.7.0"
+  klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
 
   # Optional location and forms; included by default, set to 'false' to exclude
   products = ["KlaviyoSwift"]

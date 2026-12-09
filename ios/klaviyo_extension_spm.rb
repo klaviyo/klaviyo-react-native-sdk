@@ -11,8 +11,8 @@
 # The two klaviyo_swift_* lines are edited by ./configure-sdk.sh and checked by
 # .github/scripts/check-native-pins.sh; keep the same release as klaviyo-react-native-sdk.podspec.
 def klaviyo_link_extension_spm(installer, extension_target_name, product: "KlaviyoSwiftExtension")
-  klaviyo_swift_version = "rel/5.7.0"
-  klaviyo_swift_requirement = { kind: "branch", branch: klaviyo_swift_version }
+  klaviyo_swift_version = "5.7.0"
+  klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
   url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
 
   target = nil

@@ -1,7 +1,7 @@
 # Native Klaviyo SDK: CocoaPods from the Specs/ source below (the default, until the May 2027 release), or
 # Swift Package Manager when this is 'true'. ./configure-sdk.sh sets it: 'true' for a branch or commit,
 # 'false' for a released version.
-ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'true'
+ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'false'
 
 source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
 source 'https://cdn.cocoapods.org/'
@@ -115,6 +115,6 @@ target 'KlaviyoReactNativeSdkExampleExtension' do
   use_frameworks! :linkage => :static
   # With CocoaPods (the default) the extension uses the plain pod at the SDK's native version. With
   # KLAVIYO_NATIVE_VIA_SPM it gets the package from klaviyo_link_extension_spm instead.
-  pod 'KlaviyoSwiftExtension', '5.6.0' unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
+  pod 'KlaviyoSwiftExtension', '5.7.0' unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
 end
 
