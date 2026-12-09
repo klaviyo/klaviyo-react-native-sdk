@@ -8,6 +8,11 @@
 #     klaviyo_link_extension_spm(installer, 'MyNotificationServiceExtension')
 #   end
 #
+# Call it unconditionally. It follows the same switch as the podspec: with KLAVIYO_NATIVE_VIA_SPM set to 'true' it
+# links the package, and otherwise it removes the link it added earlier. The link lives in your .xcodeproj, so it
+# stays there after you turn the opt-in off, and with the extension's CocoaPods pod back the extension would link
+# the native SDK twice. Running this on every `pod install` takes it out.
+#
 # The three klaviyo_swift_* lines are edited by ./configure-sdk.sh and checked by
 # .github/scripts/check-native-pins.sh; keep them in step with klaviyo-react-native-sdk.podspec.
 #
@@ -32,6 +37,11 @@ def klaviyo_link_extension_spm(installer, extension_target_name, product: "Klavi
     target = p.targets.find { |t| t.name == extension_target_name }
   end
   raise "klaviyo_link_extension_spm: no target named #{extension_target_name} in the app's Xcode project" unless target
+
+  unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
+    klaviyo_unlink_extension_spm(project, target, extension_target_name, product)
+    return
+  end
 
   remote_class = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference
   local_class = Xcodeproj::Project::Object::XCLocalSwiftPackageReference
@@ -92,6 +102,28 @@ def klaviyo_link_extension_spm(installer, extension_target_name, product: "Klavi
   project.save
   source = local ? "local checkout #{klaviyo_swift_url}" : klaviyo_swift_version
   Pod::UI.puts "[Klaviyo] Linked #{product} (#{source}) into #{extension_target_name}"
+end
+
+# Removes this product's package link from the extension target, and the package reference behind it when no
+# target still uses it. Only the link made for this product is touched, never other packages in the project.
+def klaviyo_unlink_extension_spm(project, target, extension_target_name, product)
+  dep_class = Xcodeproj::Project::Object::XCSwiftPackageProductDependency
+  earlier = target.package_product_dependencies.select { |d| d.class == dep_class && d.product_name == product }
+  return if earlier.empty?
+
+  earlier_packages = earlier.map(&:package).compact
+  phase = target.frameworks_build_phase
+  earlier.each do |dep|
+    phase.files.select { |f| f.product_ref == dep }.each(&:remove_from_project)
+    target.package_product_dependencies.delete(dep)
+    dep.remove_from_project
+  end
+  still_used = project.targets.flat_map { |t| t.package_product_dependencies.map(&:package) }
+  earlier_packages.uniq.reject { |pkg| still_used.include?(pkg) }.each(&:remove_from_project)
+
+  project.save
+  Pod::UI.puts "[Klaviyo] Removed the #{product} package link from #{extension_target_name}, because " \
+               "KLAVIYO_NATIVE_VIA_SPM is not 'true'. The extension uses its CocoaPods pod."
 end
 
 # Sets the requirement on a package reference that already exists, only when it needs to change.
