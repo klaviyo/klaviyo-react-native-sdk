@@ -107,7 +107,8 @@ target 'KlaviyoReactNativeSdkExample' do
       end
     end
 
-    klaviyo_link_extension_spm(installer, 'KlaviyoReactNativeSdkExampleExtension') if ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
+    # Links the extension's package with the opt-in, and removes that link without it.
+    klaviyo_link_extension_spm(installer, 'KlaviyoReactNativeSdkExampleExtension')
   end
 end
 

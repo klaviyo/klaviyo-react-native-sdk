@@ -411,12 +411,12 @@ function configure_pods() {
   # Keep the example's extension pod (used with CocoaPods) on the same release.
   if is_release_version "$swift_sdk_version"; then
     sed -i '' -E "s/(pod 'KlaviyoSwiftExtension', ')[^']*(' unless ENV)/\1$swift_sdk_version\2/" ./example/ios/Podfile
-    # Swift Package Manager mode links the package into the example's extension target in the Xcode project, and
-    # the link stays there. With the extension pod as well, the extension links the native SDK twice.
+    # Swift Package Manager mode links the package into the example's extension target in the Xcode project. The
+    # Podfile always calls klaviyo_link_extension_spm, which removes that link on the next 'pod install' now that the
+    # switch is off, so the extension does not link the native SDK twice.
     if grep -q 'klaviyo-swift-sdk' ./example/ios/KlaviyoReactNativeSdkExample.xcodeproj/project.pbxproj; then
-      echo "Warning: the example's Xcode project still links the klaviyo-swift-sdk package from Swift Package Manager mode." >&2
-      echo "         Run 'git checkout -- example/ios/KlaviyoReactNativeSdkExample.xcodeproj' before 'pod install', or the extension" >&2
-      echo "         links the native SDK twice and fails with duplicate symbols." >&2
+      echo "Note: the example's Xcode project still links the klaviyo-swift-sdk package from Swift Package Manager mode."
+      echo "      'pod install' removes it, because the Podfile switch is now off. Run it before building."
     fi
   fi
 

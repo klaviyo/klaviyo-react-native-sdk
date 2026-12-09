@@ -110,9 +110,9 @@ for you:
 ./configure-sdk.sh --android=COMMIT_HASH_OR_BRANCH_NAME --ios=COMMIT_HASH_OR_BRANCH_NAME
 ```
 
-In Swift Package Manager mode, `pod install` links the package into the example's extension target in the Xcode project,
-and that change to `project.pbxproj` stays after you switch back. Don't commit it, and discard it with
-`git checkout -- example/ios/KlaviyoReactNativeSdkExample.xcodeproj` before installing a release pin.
+In Swift Package Manager mode, `pod install` links the package into the example's extension target in the Xcode project
+(`klaviyo_link_extension_spm`). Don't commit that change to `project.pbxproj`. After you switch to a release pin, the
+next `pod install` removes the link, because the helper follows `KLAVIYO_NATIVE_VIA_SPM`.
 
 Release builds must pin released versions: `.github/scripts/check-native-pins.sh` fails on a branch or commit pin,
 on any Klaviyo CocoaPods dependency other than exact pins, and when the example Podfile opts in to Swift Package

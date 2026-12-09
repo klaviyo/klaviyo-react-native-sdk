@@ -207,7 +207,8 @@ end
 
 Replace `YourNotificationServiceExtension` with the exact name of the extension target in Xcode. The helper raises an
 error naming the target if it can't find it. It uses the same native SDK version as this SDK, so you don't set a
-version, and running it again does not add duplicates.
+version, and running it again does not add duplicates. Call it without a condition: it follows
+`KLAVIYO_NATIVE_VIA_SPM`, linking the package when the opt-in is on and removing its link when it is off.
 
 **Extension option 2: add the package in Xcode yourself.**
 
@@ -233,9 +234,12 @@ What to know:
 - Do not link the package and keep `pod 'KlaviyoSwiftExtension'` in the extension's Podfile target. That links the
   native SDK twice and fails with duplicate symbol errors. Pod install prints a warning if the pod is still there.
 - Only this opt-in can use a branch or commit of the native SDK, which is for internal development.
-- To go back to the CocoaPods default: remove the `ENV` line, remove the `klaviyo_link_extension_spm` call and the
-  `klaviyo-swift-sdk` package from your extension target in Xcode (both the helper and the manual steps leave the
-  package linked in your `.xcodeproj`), then follow the CocoaPods steps above, including the extension's pod.
+- To go back to the CocoaPods default: remove the `ENV['KLAVIYO_NATIVE_VIA_SPM']` line (or set it to `'false'`), add
+  the extension's `pod 'KlaviyoSwiftExtension'` line back, then follow the CocoaPods steps above and run
+  `pod install`. If you use the Podfile helper, leave the `klaviyo_link_extension_spm` call in place for that run: with
+  the opt-in off it removes the package link it added to your extension target. If you added the package in Xcode
+  yourself (option 2), remove it there, because nothing else does: select the project, open **Package Dependencies**,
+  and remove `klaviyo-swift-sdk`. Otherwise the extension links the native SDK twice and fails with duplicate symbols.
 
 ## Initialization
 
