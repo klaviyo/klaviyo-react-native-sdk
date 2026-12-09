@@ -894,7 +894,7 @@ The provider has type `() => Promise<string>`. Your code must:
 
   An explicit `isConnectivityError: false` opts out of connectivity classification, even for an `AbortError` or a recognized `fetch` network failure.
 
-For platform details, see the native [Android](https://github.com/klaviyo/klaviyo-android-sdk/blob/4.6.0/README.md#personalized-forms-authentication) and [iOS](https://github.com/klaviyo/klaviyo-swift-sdk/blob/5.5.0/README.md#personalized-forms-authentication) guides.
+For platform details, see the native [Android](https://github.com/klaviyo/klaviyo-android-sdk/blob/4.7.0/README.md#personalized-forms-authentication) and [iOS](https://github.com/klaviyo/klaviyo-swift-sdk/blob/5.7.0/README.md#personalized-forms-authentication) guides.
 
 ### Previewing Draft Forms on a Device
 
