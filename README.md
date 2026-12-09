@@ -174,14 +174,8 @@ KlaviyoSwift`. `pod repo update` does not fix it. See [Troubleshooting](Troubles
 
 Swift Package Manager becomes this SDK's default way to install the native SDK in its next major version. You can opt
 in now. The podspec then links the native SDK through `spm_dependency`, so you do not need the two `source` lines, and
-Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_dependency` arrives in 0.75). Expo apps
-cannot opt in yet.
-
-It has been built with static frameworks (`use_frameworks! :linkage => :static`, as the example app does) and with
-dynamic frameworks (`USE_FRAMEWORKS=dynamic`), each on the app and the extension. A project with no `use_frameworks!`
-at all, which is React Native's default template, has not been built. React Native warns "this might cause linker
-errors" whenever the linkage is not dynamic, including the static case that built cleanly here, so if you hit a linker
-error, try `USE_FRAMEWORKS=dynamic pod install`.
+Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_dependency` arrives in 0.75), with
+`use_frameworks!` set to static or dynamic linkage. Expo apps cannot opt in yet.
 
 1. Add this line at the top of `ios/Podfile`:
 

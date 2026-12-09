@@ -59,6 +59,11 @@ These apply only if you set `KLAVIYO_NATIVE_VIA_SPM` (see
   `pod 'KlaviyoSwiftExtension'` from the extension's Podfile target.
 - Duplicate symbol errors in the extension: the package is linked and the extension also has
   `pod 'KlaviyoSwiftExtension'`. Remove the pod.
+- Linker errors, or React Native's `pod install` warning "this might cause linker errors": the opt-in has been built
+  with `use_frameworks! :linkage => :static` (as the example app does) and with `USE_FRAMEWORKS=dynamic`, each on the app
+  and the extension. A project with no `use_frameworks!`, which is React Native's default template, has not been built.
+  React Native prints the warning whenever the linkage is not dynamic, including for the static build that worked, so
+  the warning alone is not a problem. If you do get a linker error, run `USE_FRAMEWORKS=dynamic pod install`.
 
 ### `UNUserNotificationCenter` delegate methods not being called
 
