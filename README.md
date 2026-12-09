@@ -15,6 +15,7 @@
   - [Installation](#installation)
     - [Android](#android-1)
     - [iOS](#ios-1)
+      - [Opt in to Swift Package Manager (early access)](#opt-in-to-swift-package-manager-early-access)
   - [Initialization](#initialization)
     - [React Native Initialization](#react-native-initialization)
     - [Native Initialization](#native-initialization)
@@ -30,6 +31,7 @@
       - [React Native Token Collection](#react-native-token-collection)
       - [Native Token Collection](#native-token-collection)
     - [Receiving Push Notifications](#receiving-push-notifications)
+      - [Android: Using React Native Firebase Messaging](#android-using-react-native-firebase-messaging)
     - [Rich Push](#rich-push)
     - [Push Action Buttons](#push-action-buttons)
     - [Badge Count](#badge-count)
@@ -44,6 +46,7 @@
     - [Unregistering from In-App Forms](#unregistering-from-in-app-forms)
     - [Personalized Forms Authentication](#personalized-forms-authentication)
       - [Provider requirements](#provider-requirements)
+    - [Previewing Draft Forms on a Device](#previewing-draft-forms-on-a-device)
     - [Monitoring Form Lifecycle Events](#monitoring-form-lifecycle-events)
 
   - [Geofencing](#geofencing)
@@ -126,14 +129,117 @@ See [Android Troubleshooting](Troubleshooting.md#android-troubleshooting) for po
 
 ### iOS
 
-After installing the npm package, run the following command in the `ios` directory of your React Native project.
-Install [Cocoapods](https://cocoapods.org/) if you have not already.
+CocoaPods trunk is read-only, so native Klaviyo iOS SDK releases after 5.6.0 are not published there. They are served
+from the `Specs/` folder of the [klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, which
+CocoaPods can use as a source, until the May 2027 release. After that, new native releases ship only through Swift
+Package Manager, and this SDK will switch to it in its next major version.
 
-```sh
-pod install
+1. Add these two lines at the top of `ios/Podfile`, above any `target`:
+
+   ```ruby
+   source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+   source 'https://cdn.cocoapods.org/'
+   ```
+
+   Keep both lines. Declaring a `source` turns off CocoaPods' default trunk source, so the second line keeps it for
+   your other pods.
+
+2. If you have a notification service extension (for rich push or badge counts), give its Podfile target the pod at
+   the native version this SDK uses. Read the version from `klaviyo_swift_version` in
+   `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
+
+   ```ruby
+   target 'YourNotificationServiceExtension' do
+     pod 'KlaviyoSwiftExtension', 'X.Y.Z' # the version from the podspec
+   end
+   ```
+
+   Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version
+   in later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
+
+3. After installing the npm package, run the following command in the `ios` directory of your React Native project.
+   Install [Cocoapods](https://cocoapods.org/) if you have not already.
+
+   ```sh
+   pod install
+   ```
+
+   If your project is already locked to an earlier native version, run `pod update` with only the Klaviyo pods your
+   Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
+
+If you skip step 1, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
+KlaviyoSwift`. `pod repo update` does not fix it. See [Troubleshooting](Troubleshooting.md#cocoapods-installation-issues).
+
+#### Opt in to Swift Package Manager (early access)
+
+Swift Package Manager becomes this SDK's default way to install the native SDK in its next major version. You can opt
+in now. The podspec then links the native SDK through `spm_dependency`, so you do not need the two `source` lines, and
+Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_dependency` arrives in 0.75), with
+`use_frameworks!` set to static or dynamic linkage. Expo apps cannot opt in yet.
+
+1. Add this line at the top of `ios/Podfile`:
+
+   ```ruby
+   ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'true'
+   ```
+
+2. Remove any `pod 'KlaviyoSwift'`, `pod 'KlaviyoForms'`, `pod 'KlaviyoLocation'` or `pod 'KlaviyoCore'` lines you added
+   yourself. Leaving them adds a second copy and fails the build with "Redefinition of module".
+3. If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` from its Podfile target and link
+   the package into the extension with one of the two options below. This SDK links the native SDK into your **app
+   target** for you, but it cannot reach your **extension target**: an extension is a separate target in your Xcode
+   project, and only the targets you list get dependencies.
+4. Run `pod install`. `import KlaviyoSwift` works in your app target as usual.
+
+**Extension option 1: Podfile helper (recommended).** Add two lines to your Podfile. The helper does the Xcode steps in
+option 2 for you each time you run `pod install`:
+
+```ruby
+# At the top of ios/Podfile
+require_relative '../node_modules/klaviyo-react-native-sdk/ios/klaviyo_extension_spm'
+
+# Inside your existing post_install block
+post_install do |installer|
+  # ... your existing post_install code ...
+  klaviyo_link_extension_spm(installer, 'YourNotificationServiceExtension')
+end
 ```
 
-You may also need to run `pod update` or `pod install --repo-update` after updating your SDK version.
+Replace `YourNotificationServiceExtension` with the exact name of the extension target in Xcode. The helper raises an
+error naming the target if it can't find it. It uses the same native SDK version as this SDK, so you don't set a
+version, and running it again does not add duplicates. Call it without a condition: it follows
+`KLAVIYO_NATIVE_VIA_SPM`, linking the package when the opt-in is on and removing its link when it is off.
+
+**Extension option 2: add the package in Xcode yourself.**
+
+1. Find the native SDK version this SDK uses: open
+   `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec` and read `klaviyo_swift_version`.
+2. Open your project's `.xcworkspace` in Xcode.
+3. Select your app's project in the navigator, then select the project (not a target) in the editor, and open the
+   **Package Dependencies** tab.
+4. Click **+** and enter `https://github.com/klaviyo/klaviyo-swift-sdk.git` in the search field.
+5. Set **Dependency Rule** to **Exact Version** and enter the version from step 1. Click **Add Package**.
+6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`. Leave the other
+   products set to **None**, because the app target already gets them from this SDK.
+7. Click **Add Package**.
+
+Use the exact version from step 1. If the version you add differs from the one this SDK uses, Xcode can't resolve both
+and reports a package dependency conflict. Update it whenever you upgrade this SDK.
+
+Then write the extension's `NotificationService` class as described in the
+[Swift SDK instructions](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#installation).
+
+What to know:
+
+- Do not link the package and keep `pod 'KlaviyoSwiftExtension'` in the extension's Podfile target. That links the
+  native SDK twice and fails with duplicate symbol errors. Pod install prints a warning if the pod is still there.
+- Only this opt-in can use a branch or commit of the native SDK, which is for internal development.
+- To go back to the CocoaPods default: remove the `ENV['KLAVIYO_NATIVE_VIA_SPM']` line (or set it to `'false'`), add
+  the extension's `pod 'KlaviyoSwiftExtension'` line back, then follow the CocoaPods steps above and run
+  `pod install`. If you use the Podfile helper, leave the `klaviyo_link_extension_spm` call in place for that run: with
+  the opt-in off it removes the package link it added to your extension target. If you added the package in Xcode
+  yourself (option 2), remove it there, because nothing else does: select the project, open **Package Dependencies**,
+  and remove `klaviyo-swift-sdk`. Otherwise the extension links the native SDK twice and fails with duplicate symbols.
 
 ## Initialization
 
@@ -257,6 +363,8 @@ const event: Event = {
 Klaviyo.createEvent(event);
 ```
 
+To record which currency `value` is in, set `valueCurrency` to an ISO 4217 code such as `'USD'`.
+
 You can also create an event by providing a string for the event name as follows:
 
 ```typescript
@@ -353,7 +461,10 @@ forwarding differently by default:
   auto-registers its `KlaviyoPushService` (a `FirebaseMessagingService`) via manifest merge, so it
   forwards a token to Klaviyo whenever FCM delivers one, without any React Native code. You do not
   need to collect the token yourself on Android — though doing so is harmless: the native SDK only
-  sends a request when the complete push request state has changed.
+  sends a request when the complete push request state has changed. If your app also uses
+  `@react-native-firebase/messaging`, declare `KlaviyoPushService` in your app manifest so this keeps
+  working; see [Android: Using React Native Firebase
+  Messaging](#android-using-react-native-firebase-messaging).
 - **iOS — opt-in (off by default).** iOS token forwarding relies on app-delegate method swizzling,
   which is more invasive, so the native iOS SDK does not enable it implicitly. By default you set the
   APNs token manually, as shown below. Automatic forwarding on iOS is opt-in via `Info.plist` — see
@@ -500,6 +611,35 @@ native code. Note that either of these approaches is sufficient to inform the Kl
 You can send test notifications to a specific token using the
 [push notification preview](https://help.klaviyo.com/hc/en-us/articles/18011985278875)
 feature in order to test your integration.
+
+#### Android: Using React Native Firebase Messaging
+
+FCM delivers each `com.google.firebase.MESSAGING_EVENT` to exactly one `FirebaseMessagingService`.
+`@react-native-firebase/messaging` registers its own service, and it wins over the `KlaviyoPushService`
+that the native SDK contributes. Without a change, Klaviyo push notifications are never displayed and
+no error is logged.
+
+Declare `KlaviyoPushService` in your app's `android/app/src/main/AndroidManifest.xml`, inside
+`<application>`. Your app's own manifest is merged ahead of every library manifest, so this
+declaration is the one FCM picks:
+
+```xml
+<service
+    android:name="com.klaviyo.pushFcm.KlaviyoPushService"
+    android:exported="false">
+    <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+    </intent-filter>
+</service>
+```
+
+If you subclass `KlaviyoPushService`, put your subclass's class name in `android:name` instead; see
+the [Android SDK's Advanced Setup](https://github.com/klaviyo/klaviyo-android-sdk#advanced-setup) for
+subclassing and custom handling.
+
+RN Firebase keeps receiving messages with this in place. It handles incoming messages in its own
+`BroadcastReceiver`, not in its service, so `messaging().onMessage` and
+`messaging().setBackgroundMessageHandler` still fire.
 
 #### Rich Push
 
@@ -754,7 +894,41 @@ The provider has type `() => Promise<string>`. Your code must:
 
   An explicit `isConnectivityError: false` opts out of connectivity classification, even for an `AbortError` or a recognized `fetch` network failure.
 
-For platform details, see the native [Android](https://github.com/klaviyo/klaviyo-android-sdk/blob/4.6.0/README.md#personalized-forms-authentication) and [iOS](https://github.com/klaviyo/klaviyo-swift-sdk/blob/5.5.0/README.md#personalized-forms-authentication) guides.
+For platform details, see the native [Android](https://github.com/klaviyo/klaviyo-android-sdk/blob/4.7.0/README.md#personalized-forms-authentication) and [iOS](https://github.com/klaviyo/klaviyo-swift-sdk/blob/5.7.0/README.md#personalized-forms-authentication) guides.
+
+### Previewing Draft Forms on a Device
+
+> Previewing draft forms, by push or by preview link, is available in SDK version 2.8.0 and higher.
+
+There are two ways to preview a draft form in your app. Push is the preferred one.
+
+Push: in the form editor, choose **Preview on device** > **Send push** and send it to a saved test device. Tap the notification and the draft form opens in your app. A push preview needs only the standard Klaviyo push setup (see [Push Notifications](#push-notifications)). The native SDK handles the tap, so your app needs no preview code.
+
+Preview link or token: the **Preview on device** dialog also gives you a short-lived preview token, a QR code, and a preview link for the draft form. To start a preview from a pasted token, call `startFormsPreview`, and call `endFormsPreview` to return to published forms. Starting or ending a preview restarts in-app forms, like unregistering and registering again. If you haven't called `registerForInAppForms` yet, the preview starts when you do.
+
+```typescript
+import { Klaviyo } from 'klaviyo-react-native-sdk';
+
+Klaviyo.startFormsPreview(token); // start a draft preview
+Klaviyo.endFormsPreview(); // back to published forms
+```
+
+The preview link is a deep link into your app with a `klaviyo-forms-preview` query parameter. Pass deep links to `handleFormsPreviewLink` before your own routing: when the In-App Forms module is included, it starts a preview session and resolves `true` for a preview link, and resolves `false`, changing nothing, for every other link. It never rejects, so it is safe to call before `initialize` for cold-start links.
+
+```typescript
+import { Linking } from 'react-native';
+import { Klaviyo } from 'klaviyo-react-native-sdk';
+
+const handleUrl = async (url: string) => {
+  if (await Klaviyo.handleFormsPreviewLink(url)) return;
+  // Your own deep link handling
+};
+
+Linking.getInitialURL().then((url) => url && handleUrl(url));
+Linking.addEventListener('url', ({ url }) => handleUrl(url));
+```
+
+Both work before or after `registerForInAppForms()`. Preview tokens only read a saved draft and expire after 30 minutes. The native SDKs keep them in memory only and never log them.
 
 ### Monitoring Form Lifecycle Events
 

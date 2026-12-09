@@ -2,6 +2,53 @@
 
 This guide outlines how developers can migrate from older versions of our SDK to newer ones.
 
+## Migrating to v2.8.0
+
+### iOS: add Klaviyo's CocoaPods source to your Podfile
+
+This version needs native Klaviyo iOS SDK 5.7.0. CocoaPods trunk is read-only and stopped at 5.6.0, so trunk cannot
+supply it. Native releases after 5.6.0 are served from the `Specs/` folder of the
+[klaviyo-swift-sdk](https://github.com/klaviyo/klaviyo-swift-sdk) repository, which CocoaPods can use as a source,
+until the May 2027 release.
+
+Add these two lines at the top of `ios/Podfile`, above any `target`:
+
+```ruby
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+```
+
+- Without the lines, `pod install` fails with `None of your spec sources contain a spec satisfying the dependency:
+KlaviyoSwift`. `pod repo update` does not fix it.
+- Keep both lines. Declaring a `source` turns off CocoaPods' default trunk source, so the second line keeps it for
+  your other pods.
+- Expo apps: the Klaviyo Expo plugin writes these lines for you at prebuild from version 1.2.0.
+- After the May 2027 release, new native releases are published only through Swift Package Manager, and this SDK
+  will switch to it in its next major version.
+
+If you have a notification service extension, pin its `KlaviyoSwiftExtension` pod to the native version this SDK uses.
+Read the version from `klaviyo_swift_version` in
+`node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
+
+```ruby
+target 'YourNotificationServiceExtension' do
+  pod 'KlaviyoSwiftExtension', 'X.Y.Z' # the version from the podspec
+end
+```
+
+Left unversioned, the pod resolves to the newest version in the source, so it may drift ahead of this SDK's version in
+later releases. The example app's Podfile (`example/ios/Podfile`) shows the extension pod pinned this way.
+
+Then run `pod install` in the `ios` directory. If the project is already locked to an earlier native version, run
+`pod update` with only the Klaviyo pods your Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
+
+### Optional: try Swift Package Manager now
+
+Swift Package Manager becomes the default in this SDK's next major version. To try it now, follow
+[Opt in to Swift Package Manager](README.md#opt-in-to-swift-package-manager-early-access) in the README. It needs
+React Native 0.76+, does not use the `source` lines, and changes how a notification service extension is linked.
+Expo apps cannot opt in yet.
+
 ## Migrating to v2.5.0
 
 ### Android's `automatic_push_token_forwarding` flag is now three-valued

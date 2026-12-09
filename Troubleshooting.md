@@ -38,8 +38,32 @@ repository and provide version numbers of your react-native dependencies.
      platform :ios, min_ios_version_supported
      ```
 
-2. If the command `pod install` is outputting version mismatch errors for `KlaviyoSwift`, please
-   run `pod update KlaviyoSwift` as indicated in the error message to update your local pods spec repo.
+2. If `pod install` fails with `None of your spec sources contain a spec satisfying the dependency: KlaviyoSwift`,
+   the Podfile is missing Klaviyo's CocoaPods source. Native iOS SDK releases after 5.6.0 are not on CocoaPods trunk.
+   Add `source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'` and `source 'https://cdn.cocoapods.org/'` at the
+   top of `ios/Podfile` (see [iOS installation](README.md#ios-1)). `pod repo update` does not fix it. If the lines are
+   there and `pod install` still reports version mismatch errors for `KlaviyoSwift`, run `pod update KlaviyoSwift`
+   as indicated in the error message to update your local pods spec repo.
+
+### Swift Package Manager opt-in issues
+
+These apply only if you set `KLAVIYO_NATIVE_VIA_SPM` (see
+[Opt in to Swift Package Manager](README.md#opt-in-to-swift-package-manager-early-access)).
+
+- `KLAVIYO_NATIVE_VIA_SPM links the native Klaviyo SDK through spm_dependency, which this React Native version does not provide`:
+  upgrade React Native to 0.76 or later, or remove the line to use CocoaPods.
+- `Redefinition of module 'KlaviyoSwift'`: a `pod 'KlaviyoSwift'` (or Forms, Location or Core) line in your Podfile
+  adds a second copy. Remove it.
+- `No such module 'KlaviyoSwiftExtension'` in the notification service extension: the extension target does not have the
+  package linked. Link it with the Podfile helper or in Xcode, as described in the README, and remove
+  `pod 'KlaviyoSwiftExtension'` from the extension's Podfile target.
+- Duplicate symbol errors in the extension: the package is linked and the extension also has
+  `pod 'KlaviyoSwiftExtension'`. Remove the pod.
+- Linker errors, or React Native's `pod install` warning "this might cause linker errors": the opt-in has been built
+  with `use_frameworks! :linkage => :static` (as the example app does) and with `USE_FRAMEWORKS=dynamic`, each on the app
+  and the extension. A project with no `use_frameworks!`, which is React Native's default template, has not been built.
+  React Native prints the warning whenever the linkage is not dynamic, including for the static build that worked, so
+  the warning alone is not a problem. If you do get a linker error, run `USE_FRAMEWORKS=dynamic pod install`.
 
 ### `UNUserNotificationCenter` delegate methods not being called
 
@@ -114,4 +138,3 @@ This might have no impact on your use case, but is something to consider when de
 ### iOS Geofencing Events not Firing
 
 The delivery of geofence events to the Klaviyo SDK requires registering for geofences in the native iOS layer in `didFinishLaunchingWithOptions`. If you only call `Klaviyo.registerGeofencing()` in the React Native layer or any later in the lifecycle, triggered enter/exit events may not get delivered in a reliable manner as the native monitoring service relies on that AppDelegate entry point.
-

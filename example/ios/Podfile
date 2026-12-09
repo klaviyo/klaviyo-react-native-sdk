@@ -1,3 +1,11 @@
+# Native Klaviyo SDK: CocoaPods from the Specs/ source below (the default, until the May 2027 release), or
+# Swift Package Manager when this is 'true'. ./configure-sdk.sh sets it: 'true' for a branch or commit,
+# 'false' for a released version.
+ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'false'
+
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+
 # Set environment variables to opt in or out of KlaviyoForms and KlaviyoLocation pods
 ENV['KLAVIYO_INCLUDE_FORMS'] = 'true'
 ENV['KLAVIYO_INCLUDE_LOCATION'] = 'true'
@@ -36,6 +44,8 @@ ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
 # modules see it.
 $RNFirebaseAsStaticFramework = true
 
+require_relative '../../ios/klaviyo_extension_spm'
+
 def node_require(script)
    require Pod::Executable.execute_command('node', ['-p',
      "require.resolve(
@@ -61,8 +71,6 @@ target 'KlaviyoReactNativeSdkExample' do
 
   use_frameworks! :linkage => :static
 
-  # Insert override klaviyo-swift-sdk pods below this line when needed
-
   # Setup permissions for react-native-permissions
   setup_permissions([
     'LocationWhenInUse',
@@ -86,12 +94,28 @@ target 'KlaviyoReactNativeSdkExample' do
       config[:reactNativePath],
       :mac_catalyst_enabled => false
     )
+
+    minimum_ios_version = min_ios_version_supported
+    minimum_deployment_target = Gem::Version.new(minimum_ios_version)
+    installer.pods_project.targets.each do |pod_target|
+      pod_target.build_configurations.each do |build_config|
+        deployment_target = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_s
+        next unless deployment_target.match?(/\A\d+(?:\.\d+)*\z/)
+        next unless Gem::Version.new(deployment_target) < minimum_deployment_target
+
+        build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = minimum_ios_version
+      end
+    end
+
+    # Links the extension's package with the opt-in, and removes that link without it.
+    klaviyo_link_extension_spm(installer, 'KlaviyoReactNativeSdkExampleExtension')
   end
 end
 
 target 'KlaviyoReactNativeSdkExampleExtension' do
   use_frameworks! :linkage => :static
-  # Insert override klaviyo-swift-sdk extension pod below this line when needed
-  pod 'KlaviyoSwiftExtension'
+  # With CocoaPods (the default) the extension uses the plain pod at the SDK's native version. With
+  # KLAVIYO_NATIVE_VIA_SPM it gets the package from klaviyo_link_extension_spm instead.
+  pod 'KlaviyoSwiftExtension', '5.7.0' unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
 end
 

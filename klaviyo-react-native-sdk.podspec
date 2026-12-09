@@ -18,13 +18,58 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { "DEFINES_MODULE" => "YES" }
 
   s.dependency "React-Core"
-  s.dependency "KlaviyoSwift", "5.6.0"
+
+  # The native Klaviyo SDK. CocoaPods trunk stopped at 5.6.0, so releases after it are served from the Specs/ folder
+  # of klaviyo-swift-sdk, a CocoaPods source that the app lists in its Podfile (see the README). By default this
+  # podspec depends on exact versions of the Klaviyo pods.
+  #
+  # KLAVIYO_NATIVE_VIA_SPM=true links the native SDK through Swift Package Manager (spm_dependency) instead. That is
+  # the only way to use a branch, a commit or a local checkout, and it becomes the default in the next major version.
+  # spm_dependency is provided by React Native from 0.75; the README supports 0.76+.
+
+  # These two lines are edited by ./configure-sdk.sh. Released builds must keep an exactVersion pin
+  # (checked by .github/scripts/check-native-pins.sh).
+  klaviyo_swift_version = "5.7.0"
+  klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
+  # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only, set by ./configure-sdk.sh).
+  klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
+
   # Optional location and forms; included by default, set to 'false' to exclude
-  if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
-    s.dependency "KlaviyoLocation", "5.6.0"
-  end
-  if ENV['KLAVIYO_INCLUDE_FORMS'] != 'false'
-    s.dependency "KlaviyoForms", "5.6.0"
+  products = ["KlaviyoSwift"]
+  products << "KlaviyoLocation" if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
+  products << "KlaviyoForms" if ENV['KLAVIYO_INCLUDE_FORMS'] != 'false'
+
+  if ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
+    unless respond_to?(:spm_dependency, true)
+      raise "KLAVIYO_NATIVE_VIA_SPM links the native Klaviyo SDK through spm_dependency, which this React Native version does not provide (it arrives in 0.75). This SDK supports React Native 0.76 and later."
+    end
+
+    spm_dependency(s,
+      url: klaviyo_swift_url,
+      requirement: klaviyo_swift_requirement,
+      products: products
+    )
+
+    # A `pod 'KlaviyoSwiftExtension'` left in the Podfile gives the extension a CocoaPods copy of the native SDK, which may
+    # not be the version the app links, and links the native SDK twice if the extension also gets the package from the
+    # Podfile helper or Xcode. Warn once. Skipped when there is no Podfile to read, such as `pod ipc spec`.
+    podfile = Pod::Config.instance.podfile rescue nil
+    if podfile && !$klaviyo_extension_pod_warned &&
+       podfile.dependencies.any? { |d| d.name == "KlaviyoSwiftExtension" || d.name.start_with?("KlaviyoSwiftExtension/") }
+      $klaviyo_extension_pod_warned = true
+      Pod::UI.warn "KLAVIYO_NATIVE_VIA_SPM is on, but your Podfile still lists pod 'KlaviyoSwiftExtension'. The extension " \
+                   "would use that CocoaPods copy, not the Swift package the app links (#{klaviyo_swift_version}), and " \
+                   "linking the package into it as well fails with duplicate symbols. Remove the pod and link the " \
+                   "extension with klaviyo_link_extension_spm or the Xcode package: " \
+                   "https://github.com/klaviyo/klaviyo-react-native-sdk#opt-in-to-swift-package-manager-early-access"
+    end
+  else
+    unless klaviyo_swift_requirement[:kind] == "exactVersion" && klaviyo_swift_url.start_with?("https://")
+      raise "klaviyo-react-native-sdk needs a released native Klaviyo SDK version from GitHub, but klaviyo_swift_version is '#{klaviyo_swift_version}' at '#{klaviyo_swift_url}'. Run ./configure-sdk.sh --ios <version> to pin a release, or set KLAVIYO_NATIVE_VIA_SPM=true to use a branch, a commit or a local checkout through Swift Package Manager."
+    end
+    s.dependency "KlaviyoSwift", klaviyo_swift_version
+    s.dependency "KlaviyoLocation", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
+    s.dependency "KlaviyoForms", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_FORMS'] != 'false'
   end
 
   s.default_subspecs = :none
