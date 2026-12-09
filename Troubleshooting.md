@@ -45,6 +45,26 @@ repository and provide version numbers of your react-native dependencies.
    there and `pod install` still reports version mismatch errors for `KlaviyoSwift`, run `pod update KlaviyoSwift`
    as indicated in the error message to update your local pods spec repo.
 
+### Swift Package Manager opt-in issues
+
+These apply only if you set `KLAVIYO_NATIVE_VIA_SPM` (see
+[Opt in to Swift Package Manager](README.md#opt-in-to-swift-package-manager-early-access)).
+
+- `KLAVIYO_NATIVE_VIA_SPM links the native Klaviyo SDK through spm_dependency, which this React Native version does not provide`:
+  upgrade React Native to 0.76 or later, or remove the line to use CocoaPods.
+- `Redefinition of module 'KlaviyoSwift'`: a `pod 'KlaviyoSwift'` (or Forms, Location or Core) line in your Podfile
+  adds a second copy. Remove it.
+- `No such module 'KlaviyoSwiftExtension'` in the notification service extension: the extension target does not have the
+  package linked. Link it with the Podfile helper or in Xcode, as described in the README, and remove
+  `pod 'KlaviyoSwiftExtension'` from the extension's Podfile target.
+- Duplicate symbol errors in the extension: the package is linked and the extension also has
+  `pod 'KlaviyoSwiftExtension'`. Remove the pod.
+- Linker errors, or React Native's `pod install` warning "this might cause linker errors": the opt-in has been built
+  with `use_frameworks! :linkage => :static` (as the example app does) and with `USE_FRAMEWORKS=dynamic`, each on the app
+  and the extension. A project with no `use_frameworks!`, which is React Native's default template, has not been built.
+  React Native prints the warning whenever the linkage is not dynamic, including for the static build that worked, so
+  the warning alone is not a problem. If you do get a linker error, run `USE_FRAMEWORKS=dynamic pod install`.
+
 ### `UNUserNotificationCenter` delegate methods not being called
 
 If you are not seeing the delegate methods for `UNUserNotificationCenter` being called in `AppDelegate`,

@@ -157,12 +157,22 @@ jobs:
 
           yarn install --no-immutable
           (cd example && yarn install --no-immutable)
-          (cd example/ios && bundle exec pod update KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension)
+
+          # A continued pin branch already has the earlier pin in Podfile.lock, and pod install would
+          # hold those pods at it, against the new exact pin. So re-resolve the Klaviyo pods the
+          # lockfile has. A first pin, or a lockfile without Klaviyo pods, takes a plain install.
+          cd example/ios
+          read -ra klaviyo_pods <<< "$(sed -n -E 's/^  - (Klaviyo[A-Za-z]*) \(.*/\1/p' Podfile.lock | sort -u | tr '\n' ' ')"
+          if [ "${#klaviyo_pods[@]}" -gt 0 ]; then
+            bundle exec pod update "${klaviyo_pods[@]}"
+          else
+            bundle exec pod install
+          fi
 
       - name: Commit pin
         id: commit
         env:
-          PIN_PATHS: android/gradle.properties klaviyo-react-native-sdk.podspec example/android/app/build.gradle example/ios/Podfile example/ios/Podfile.lock yarn.lock
+          PIN_PATHS: android/gradle.properties klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb example/android/app/build.gradle example/ios/Podfile example/ios/Podfile.lock yarn.lock
         run: |
           set -euo pipefail
 

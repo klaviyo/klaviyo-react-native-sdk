@@ -27,7 +27,7 @@ KlaviyoSwift`. `pod repo update` does not fix it.
   will switch to it in its next major version.
 
 If you have a notification service extension, pin its `KlaviyoSwiftExtension` pod to the native version this SDK uses.
-Read the version from the `KlaviyoSwift` dependency in
+Read the version from `klaviyo_swift_version` in
 `node_modules/klaviyo-react-native-sdk/klaviyo-react-native-sdk.podspec`:
 
 ```ruby
@@ -41,6 +41,13 @@ later releases. The example app's Podfile (`example/ios/Podfile`) shows the exte
 
 Then run `pod install` in the `ios` directory. If the project is already locked to an earlier native version, run
 `pod update` with only the Klaviyo pods your Podfile uses instead, for example `pod update KlaviyoCore KlaviyoSwift`.
+
+### Optional: try Swift Package Manager now
+
+Swift Package Manager becomes the default in this SDK's next major version. To try it now, follow
+[Opt in to Swift Package Manager](README.md#opt-in-to-swift-package-manager-early-access) in the README. It needs
+React Native 0.76+, does not use the `source` lines, and changes how a notification service extension is linked.
+Expo apps cannot opt in yet.
 
 ## Migrating to v2.5.0
 
