@@ -224,9 +224,15 @@ jobs:
           set -euo pipefail
 
           if [ "$EVENT" = schedule ]; then
-            closed=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state closed --limit 1 --json state --jq '.[0].state // empty')
-            open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --limit 1 --json state --jq '.[0].state // empty')
-            if [ "$closed" = CLOSED ] && [ -z "$open" ]; then
+            # shellcheck disable=SC2016
+            abandoned=$(gh api graphql -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -f head="$BRANCH" -f query='
+              query($owner: String!, $name: String!, $head: String!) {
+                repository(owner: $owner, name: $name) {
+                  closed: pullRequests(headRefName: $head, states: CLOSED, first: 1) { totalCount }
+                  open: pullRequests(headRefName: $head, states: OPEN, first: 1) { totalCount }
+                }
+              }' --jq '.data.repository | (.closed.totalCount > 0 and .open.totalCount == 0)')
+            if [ "$abandoned" = true ]; then
               echo "::notice::$BRANCH has a release PR that was closed without merging, so the schedule skips $VERSION. Run this workflow by hand to create it anyway."
               echo "created=false" >> "$GITHUB_OUTPUT"
               echo "abandoned=true" >> "$GITHUB_OUTPUT"
