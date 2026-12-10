@@ -215,11 +215,30 @@ jobs:
       - name: Create branch
         id: push
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
           VERSION: ${{ steps.resolve.outputs.version }}
           BRANCH: ${{ steps.resolve.outputs.branch }}
           BUMP_COMMAND: ${{ inputs.bump-command }}
         run: |
           set -euo pipefail
+
+          if [ "$EVENT" = schedule ]; then
+            # shellcheck disable=SC2016
+            abandoned=$(gh api graphql -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -f head="$BRANCH" -f query='
+              query($owner: String!, $name: String!, $head: String!) {
+                repository(owner: $owner, name: $name) {
+                  closed: pullRequests(headRefName: $head, states: CLOSED, first: 1) { totalCount }
+                  open: pullRequests(headRefName: $head, states: OPEN, first: 1) { totalCount }
+                }
+              }' --jq '.data.repository | (.closed.totalCount > 0 and .open.totalCount == 0)')
+            if [ "$abandoned" = true ]; then
+              echo "::notice::$BRANCH has a release PR that was closed without merging, so the schedule skips $VERSION. Run this workflow by hand to create it anyway."
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              echo "abandoned=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
 
           if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
             echo "$BRANCH already exists on origin, nothing to do"
@@ -250,6 +269,7 @@ jobs:
 
       - name: Open draft PR
         id: pr
+        if: steps.push.outputs.abandoned != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.resolve.outputs.version }}
