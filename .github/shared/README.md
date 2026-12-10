@@ -294,6 +294,8 @@ jobs:
 
 Creates `rel/X.Y.Z` from `base` with a `rel: bump version to X.Y.Z` commit by github-actions[bot]. It does nothing when the branch already exists. It then opens or labels the draft release PR into `release-pr-base`, sends each `dispatch-targets` repo a `repository_dispatch` of type `native-rel-branch` with `client_payload` `{<dispatch-input>: "rel/X.Y.Z", triggered_by: <value>}` (only on the default next-minor train, and never for a prerelease), and posts to Slack. Each SDK keeps its own `rel-branch.yml` with its `repository_dispatch: types: [native-rel-branch]` listener, `schedule:`, `workflow_dispatch` inputs and any pin job, which can read this workflow's outputs. That listener reads the payload through `github.event.client_payload`.
 
+To skip a release version on scheduled runs, close its release PR without merging, then delete the `rel/X.Y.Z` branch. When that head has a closed, unmerged PR and no open PR in the caller's repository, scheduled runs log a notice and skip branch creation, the draft PR, wrapper dispatches and Slack notifications. Manual `workflow_dispatch` and `repository_dispatch` runs keep their current behavior and can recreate the branch.
+
 | Input               | Required | Default                                          |
 | ------------------- | -------- | ------------------------------------------------ |
 | `bump`              | no       | `minor`                                          |

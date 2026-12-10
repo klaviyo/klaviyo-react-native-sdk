@@ -215,11 +215,24 @@ jobs:
       - name: Create branch
         id: push
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
           VERSION: ${{ steps.resolve.outputs.version }}
           BRANCH: ${{ steps.resolve.outputs.branch }}
           BUMP_COMMAND: ${{ inputs.bump-command }}
         run: |
           set -euo pipefail
+
+          if [ "$EVENT" = schedule ]; then
+            closed=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state closed --limit 1 --json state --jq '.[0].state // empty')
+            open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --limit 1 --json state --jq '.[0].state // empty')
+            if [ "$closed" = CLOSED ] && [ -z "$open" ]; then
+              echo "::notice::$BRANCH has a release PR that was closed without merging, so the schedule skips $VERSION. Run this workflow by hand to create it anyway."
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              echo "abandoned=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
 
           if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
             echo "$BRANCH already exists on origin, nothing to do"
@@ -250,6 +263,7 @@ jobs:
 
       - name: Open draft PR
         id: pr
+        if: steps.push.outputs.abandoned != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.resolve.outputs.version }}
