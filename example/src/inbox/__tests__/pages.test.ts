@@ -15,14 +15,13 @@ import type { InboxMessage, InboxPage } from 'klaviyo-react-native-sdk';
 function message(id: string): InboxMessage {
   return {
     id,
+    type: 'push',
+    content: { type: 'push', actions: [], customData: {}, receivedAt: 0 },
     defaultDestination: { type: 'open_app' },
-    customData: {},
-    actions: [],
     sentAt: 0,
-    receivedAt: 0,
-    isRead: false,
-    isArchived: false,
-    source: 'captured',
+    delivery: 'captured',
+    state: { isRead: false, isArchived: false },
+    attribution: {},
   };
 }
 
