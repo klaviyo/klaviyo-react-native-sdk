@@ -17,10 +17,14 @@ import { isNonEmptyString } from './validation';
  * Read and archived are independent, so archiving a message leaves it read or unread. Putting a
  * message into the state it already has changes nothing, so every call is idempotent.
  */
-export type InboxMessageState = 'read' | 'unread' | 'archived' | 'unarchived';
+export type InboxMessageStateChange =
+  | 'read'
+  | 'unread'
+  | 'archived'
+  | 'unarchived';
 
-/** Every {@link InboxMessageState}, in the order the native SDKs declare them. */
-const INBOX_MESSAGE_STATES: readonly InboxMessageState[] = [
+/** Every {@link InboxMessageStateChange}, in the order the native SDKs declare them. */
+const INBOX_MESSAGE_STATES: readonly InboxMessageStateChange[] = [
   'read',
   'unread',
   'archived',
@@ -327,7 +331,7 @@ export interface KlaviyoInboxApi {
    */
   updateMessageState(
     messageId: string,
-    state: InboxMessageState
+    state: InboxMessageStateChange
   ): Promise<boolean>;
 
   /**
@@ -388,7 +392,7 @@ export interface KlaviyoInboxApi {
    *   and before the SDK is initialized
    */
   updateMessageStates(
-    state: InboxMessageState,
+    state: InboxMessageStateChange,
     filter: InboxFilter
   ): Promise<number>;
 
@@ -413,7 +417,7 @@ export interface KlaviyoInboxApi {
    *   the SDK is initialized
    */
   updateMessageStatesByIds(
-    state: InboxMessageState,
+    state: InboxMessageStateChange,
     messageIds: readonly string[]
   ): Promise<number>;
 
