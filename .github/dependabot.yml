@@ -11,10 +11,23 @@ updates:
       prefix: chore
       include: scope
     groups:
+      # React Native moves as one framework upgrade. It is still on 0.x, so
+      # Dependabot calls 0.86 -> 0.88 a minor; this group keeps it out of the
+      # tooling PR. Security updates stay in npm-tooling-security.
+      react-native:
+        applies-to: version-updates
+        patterns:
+          - 'react-native'
+          - '@react-native/*'
+          - '@react-native-community/cli*'
       npm-tooling-minor-patch:
         applies-to: version-updates
         patterns:
           - '*'
+        exclude-patterns:
+          - 'react-native'
+          - '@react-native/*'
+          - '@react-native-community/cli*'
         update-types:
           - minor
           - patch
@@ -22,6 +35,13 @@ updates:
         applies-to: security-updates
         patterns:
           - '*'
+    ignore:
+      # Held until the turbo 2 migration (MAGE-1889). Remove in that change.
+      # ignore also covers security updates, so turbo 2 stays out of the
+      # security group too.
+      - dependency-name: 'turbo'
+        update-types:
+          - 'version-update:semver-major'
   - package-ecosystem: gradle
     directories:
       - '/android'
