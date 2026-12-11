@@ -1014,9 +1014,30 @@ const unread = await Klaviyo.fetchUnreadCount();
 
 Reads cover the company the SDK was initialized with, so they return empty results until `Klaviyo.initialize` has run. A failure rejects with an `InboxError` carrying a stable `InboxErrorCode`.
 
+#### The message
+
+A message is an envelope every message has, and typed `content`:
+
+| Field                           | Meaning                                                                                                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`, `sentAt`, `delivery`      | The message ID, the server send time (ms since the epoch), and how it reached the inbox (`'captured'`, `'server'` or `'external'`).                                                                                                        |
+| `type`, `content`               | `'push'` or `'unknown'`, the same as `content.type`. A push's `content` has the full `title` and `body`, `media`, `actions`, `customData`, `badge` and `receivedAt`. An unknown message's `content` has the `rawType` and the `json` text. |
+| `title`, `body`, `thumbnailUrl` | What a list row shows. `thumbnailUrl` is only ever an image.                                                                                                                                                                               |
+| `defaultDestination`            | What tapping the message does.                                                                                                                                                                                                             |
+| `state`                         | `{ isRead, isArchived }`, the message's local state.                                                                                                                                                                                       |
+| `attribution`                   | Every tracking entry the push carried, as strings.                                                                                                                                                                                         |
+
+```typescript
+if (message.content.type === 'push') {
+  const { actions, customData } = message.content;
+}
+```
+
+The `badge` on a push's content has four optional fields. iOS fills the ones the push set (`apsBadge`, `config`, `value`, `notificationCount`). Android gives the push's notification count, in `notificationCount`, and leaves the others out. It is not the inbox's unread count: use `Klaviyo.fetchUnreadCount()` for that.
+
 ### Updating Message State
 
-Read and archived state are independent, and are stored on the device only. Use `updateMessageState` for one message, `updateMessageStatesByIds` for a list, or `updateMessageStates` with an `InboxFilter` to change many at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
+Read and archived state are independent, and are stored on the device only. A message's current state is `message.state`; the change you ask for is an `InboxMessageStateChange`: `'read'`, `'unread'`, `'archived'` or `'unarchived'`. Use `updateMessageState` for one message, `updateMessageStatesByIds` for a list, or `updateMessageStates` with an `InboxFilter` to change many at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
 
 ```typescript
 import {
@@ -1059,7 +1080,7 @@ unsubscribe();
 
 ### Tracking Clicks
 
-When the user taps a message, or one of the buttons your UI shows for it (built from `message.actions`), call `Klaviyo.trackMessageClick`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also update message state where it fits your UI.
+When the user taps a message, or one of the buttons your UI shows for it (built from the `actions` of a push's content, `message.content.actions`), call `Klaviyo.trackMessageClick`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also update message state where it fits your UI.
 
 ```typescript
 // The user tapped the message
