@@ -5,7 +5,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { InboxMessage, InboxPage } from 'klaviyo-react-native-sdk';
+import type {
+  InboxMessage,
+  InboxPage,
+  InboxPushContent,
+} from 'klaviyo-react-native-sdk';
 
 import { InboxScreen } from '../InboxScreen';
 import { MockInboxError } from '../MockInboxError';
@@ -51,16 +55,27 @@ jest.mock(
 function message(overrides: Partial<InboxMessage> = {}): InboxMessage {
   return {
     id: 'msg-1',
+    type: 'push',
+    content: pushContent(),
     title: 'First message',
     body: 'Hello there',
     defaultDestination: { type: 'open_app' },
-    customData: {},
-    actions: [],
     sentAt: Date.UTC(2026, 10, 20, 9, 59, 0),
+    delivery: 'captured',
+    state: { isRead: false, isArchived: false },
+    attribution: {},
+    ...overrides,
+  };
+}
+
+function pushContent(
+  overrides: Partial<InboxPushContent> = {}
+): InboxPushContent {
+  return {
+    type: 'push',
+    actions: [],
+    customData: {},
     receivedAt: Date.UTC(2026, 10, 20, 10, 0, 0),
-    isRead: false,
-    isArchived: false,
-    source: 'captured',
     ...overrides,
   };
 }
@@ -120,7 +135,7 @@ describe('InboxScreen', () => {
 
   it('labels the state buttons with the change a tap makes, not current state', async () => {
     mockFetchPage.mockResolvedValue({
-      messages: [message({ isRead: true, isArchived: true })],
+      messages: [message({ state: { isRead: true, isArchived: true } })],
     });
 
     await render(<InboxScreen />);
@@ -385,14 +400,17 @@ describe('InboxScreen', () => {
     mockFetchPage.mockResolvedValue({
       messages: [
         message({
-          actions: [
-            {
-              id: 'a1',
-              label: 'Shop now',
-              destination: { type: 'open_url', url: 'https://example.com' },
-            },
-          ],
-          customData: { foo: 'bar' },
+          content: pushContent({
+            actions: [
+              {
+                id: 'a1',
+                label: 'Shop now',
+                destination: { type: 'open_url', url: 'https://example.com' },
+              },
+            ],
+            customData: { foo: 'bar' },
+          }),
+          attribution: { campaign: 'summer' },
         }),
       ],
     });
@@ -408,5 +426,32 @@ describe('InboxScreen', () => {
     const details = await screen.findByTestId(InboxTestIDs.details('msg-1'));
     expect(details).toHaveTextContent(/https:\/\/example\.com/);
     expect(details).toHaveTextContent(/customData\.foo/);
+    expect(details).toHaveTextContent(/attribution\.campaign/);
+    expect(details).toHaveTextContent(/delivery/);
+  });
+
+  it('shows the raw type and JSON of a message with an unknown type', async () => {
+    mockFetchPage.mockResolvedValue({
+      messages: [
+        message({
+          type: 'unknown',
+          content: {
+            type: 'unknown',
+            rawType: 'coupon',
+            json: '{"code":"SAVE10"}',
+          },
+        }),
+      ],
+    });
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.detailsToggle('msg-1'))
+    );
+
+    const details = await screen.findByTestId(InboxTestIDs.details('msg-1'));
+    expect(details).toHaveTextContent(/rawType/);
+    expect(details).toHaveTextContent(/coupon/);
+    expect(details).toHaveTextContent(/SAVE10/);
   });
 });
