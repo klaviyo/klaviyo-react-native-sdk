@@ -19,7 +19,7 @@ updates:
         patterns:
           - 'react-native'
           - '@react-native/*'
-          - '@react-native-community/cli'
+          - '@react-native-community/cli*'
       npm-tooling-minor-patch:
         applies-to: version-updates
         patterns:
@@ -27,7 +27,7 @@ updates:
         exclude-patterns:
           - 'react-native'
           - '@react-native/*'
-          - '@react-native-community/cli'
+          - '@react-native-community/cli*'
         update-types:
           - minor
           - patch
