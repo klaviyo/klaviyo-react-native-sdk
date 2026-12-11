@@ -1533,17 +1533,20 @@ describe('Klaviyo SDK', () => {
     ): Record<string, unknown> {
       return {
         id: 'msg-1',
+        type: 'push',
+        content: {
+          type: 'push',
+          actions: [],
+          customData: { key: 'value' },
+          receivedAt: 1_700_000_001_000,
+        },
         title: 'Hello',
         body: 'World',
         defaultDestination: { type: 'open_app' },
-        customData: { key: 'value' },
-        actions: [],
         sentAt: 1_700_000_000_000,
-        receivedAt: 1_700_000_001_000,
-        badge: null,
-        isRead: false,
-        isArchived: false,
-        source: 'captured',
+        delivery: 'captured',
+        state: { isRead: false, isArchived: false },
+        attribution: {},
         ...overrides,
       };
     }

@@ -24,7 +24,7 @@ export type InboxMessageStateChange =
   | 'unarchived';
 
 /** Every {@link InboxMessageStateChange}, in the order the native SDKs declare them. */
-const INBOX_MESSAGE_STATES: readonly InboxMessageStateChange[] = [
+const INBOX_MESSAGE_STATE_CHANGES: readonly InboxMessageStateChange[] = [
   'read',
   'unread',
   'archived',
@@ -65,71 +65,152 @@ export interface InboxAction {
 }
 
 /**
- * A message in the inbox, as normalized by the native SDK.
+ * A message's local state. Read and archived are independent, so an archived message can be read or
+ * unread. Change it with {@link InboxMessageStateChange}.
  */
-export interface InboxMessage {
-  /** Opaque message ID, stable for the life of the message. */
-  readonly id: string;
+export interface InboxMessageState {
+  /** Whether the message is locally marked read. */
+  readonly isRead: boolean;
 
-  /** The push title, when it had one. */
+  /** Whether the message is locally archived. */
+  readonly isArchived: boolean;
+}
+
+/**
+ * The kind of content a message carries.
+ *
+ * `'unknown'` is a type this version of the SDK has no case for. Adding a content type later ships as
+ * a major version.
+ */
+export type InboxMessageType = 'push' | 'unknown';
+
+/** Media a push carried. The host downloads and caches it; the SDK stores only the URL. */
+export interface InboxMedia {
+  /** URL of the media. */
+  readonly url: string;
+
+  /** Media type of {@link InboxMedia#url}, when the push declared one. */
+  readonly type?: string;
+}
+
+/**
+ * The app-icon badge instructions a push carried. Every field is optional because a push sets only
+ * some of them. This is *not* the inbox's unread count: use {@link KlaviyoInboxApi.fetchUnreadCount}
+ * for that.
+ *
+ * iOS fills the fields the push set. Android gives the push's notification count, in
+ * {@link InboxBadge#notificationCount}, and leaves the others absent.
+ */
+export interface InboxBadge {
+  /** `aps.badge`. iOS only. */
+  readonly apsBadge?: number;
+
+  /** The Klaviyo badge configuration, such as `set_count`. iOS only. */
+  readonly config?: string;
+
+  /** The Klaviyo badge value. iOS only. */
+  readonly value?: number;
+
+  /** The push's `notification_count`. */
+  readonly notificationCount?: number;
+}
+
+/** The content of a delivered push. */
+export interface InboxPushContent {
+  readonly type: 'push';
+
+  /** The full push title, for a detail view. {@link InboxMessage#title} is the list row's. */
   readonly title?: string;
 
-  /** The push body, when it had one. */
+  /** The full push body, for a detail view. {@link InboxMessage#body} is the list row's. */
   readonly body?: string;
 
-  /** What tapping the message does. */
-  readonly defaultDestination: InboxDestination;
-
-  /**
-   * URL of the push's rich media. The host downloads and caches it; the SDK stores only the URL.
-   */
-  readonly mediaUrl?: string;
-
-  /** Media type of {@link mediaUrl}, when the push declared one. */
-  readonly mediaType?: string;
-
-  /** Custom key/value data the push carried. */
-  readonly customData: Record<string, string>;
+  /** The push's rich media, when it had any. */
+  readonly media?: InboxMedia;
 
   /** The message's buttons, in the order the push configured them. */
   readonly actions: readonly InboxAction[];
 
-  /**
-   * Server send time, in milliseconds since the Unix epoch. Always present: both native SDKs drop a
-   * push that arrives without a valid send time rather than store it.
-   */
-  readonly sentAt: number;
+  /** Custom key/value data the push carried. Empty when it had none. */
+  readonly customData: Record<string, string>;
+
+  /** The badge instructions the push carried, when it had any. */
+  readonly badge?: InboxBadge;
 
   /**
    * When this device captured the push, in milliseconds since the Unix epoch. Always present: the
    * device stamps it when the push is stored.
    */
   readonly receivedAt: number;
+}
 
-  /** Collapse identifier of the push, when the platform exposes one. */
-  readonly collapseId?: string;
+/**
+ * The content of a message whose type this version of the SDK has no case for. The raw type and its
+ * JSON are kept verbatim.
+ */
+export interface InboxUnknownContent {
+  readonly type: 'unknown';
+
+  /** The type string as sent. */
+  readonly rawType: string;
+
+  /** The content's JSON text, verbatim. */
+  readonly json: string;
+}
+
+/** What a message carries beyond its envelope. Switch on `type`. */
+export type InboxContent = InboxPushContent | InboxUnknownContent;
+
+/**
+ * A message in the inbox, as normalized by the native SDK: an envelope every message has, and typed
+ * {@link InboxMessage#content}.
+ */
+export interface InboxMessage {
+  /** Opaque message ID, stable for the life of the message. */
+  readonly id: string;
+
+  /** The kind of content, the same as `content.type`. */
+  readonly type: InboxMessageType;
+
+  /** What the message carries. */
+  readonly content: InboxContent;
+
+  /** Title for the list row. May be a preview of the content's full title. */
+  readonly title?: string;
+
+  /** Body for the list row. May be a preview of the content's full body. */
+  readonly body?: string;
 
   /**
-   * The app-icon badge count the push requested, or `null` when it requested no badge change.
-   *
-   * iOS only: the Klaviyo `badge_value` when the push set one, otherwise `aps.badge`. Android has no
-   * per-message badge, so it is always `null` there. This is *not* the inbox's unread count — use
-   * {@link KlaviyoInboxApi.fetchUnreadCount} for that.
+   * URL of an image to show in the list row. Only an image: a push with other media, such as video,
+   * has none. The host downloads and caches it.
    */
-  readonly badge?: number | null;
+  readonly thumbnailUrl?: string;
 
-  /** Whether the message is locally marked read. */
-  readonly isRead: boolean;
-
-  /** Whether the message is locally archived. */
-  readonly isArchived: boolean;
+  /** What tapping the message does. */
+  readonly defaultDestination: InboxDestination;
 
   /**
-   * Where the message came from. Known values are `'captured'`, `'server'` and `'external'`.
+   * Server send time, in milliseconds since the Unix epoch. Always present: the native SDK drops a
+   * push that arrives without a valid send time rather than store it.
+   */
+  readonly sentAt: number;
+
+  /**
+   * How the message reached the inbox. Known values are `'captured'`, `'server'` and `'external'`.
    *
    * Typed as an open string for the same reason as {@link InboxDestination#type}.
    */
-  readonly source: string;
+  readonly delivery: string;
+
+  /** The message's local read and archived state. */
+  readonly state: InboxMessageState;
+
+  /**
+   * Every entry of the push's `_k` tracking data except the device token, as strings: a boolean is
+   * `"1"` or `"0"`, a number its text, a nested value compact JSON, and null is dropped.
+   */
+  readonly attribution: Record<string, string>;
 }
 
 /**
@@ -641,9 +722,9 @@ export function validateInboxStateUpdate(
 
   if (
     typeof state !== 'string' ||
-    !(INBOX_MESSAGE_STATES as readonly string[]).includes(state)
+    !(INBOX_MESSAGE_STATE_CHANGES as readonly string[]).includes(state)
   ) {
-    return `Inbox state must be one of: ${INBOX_MESSAGE_STATES.join(', ')}`;
+    return `Inbox state must be one of: ${INBOX_MESSAGE_STATE_CHANGES.join(', ')}`;
   }
 
   return null;
@@ -703,9 +784,9 @@ export function validateInboxIdsUpdate(
 ): string | null {
   if (
     typeof state !== 'string' ||
-    !(INBOX_MESSAGE_STATES as readonly string[]).includes(state)
+    !(INBOX_MESSAGE_STATE_CHANGES as readonly string[]).includes(state)
   ) {
-    return `Inbox state must be one of: ${INBOX_MESSAGE_STATES.join(', ')}`;
+    return `Inbox state must be one of: ${INBOX_MESSAGE_STATE_CHANGES.join(', ')}`;
   }
 
   if (!Array.isArray(messageIds)) {
@@ -739,9 +820,9 @@ export function validateInboxFilterUpdate(
 ): string | null {
   if (
     typeof state !== 'string' ||
-    !(INBOX_MESSAGE_STATES as readonly string[]).includes(state)
+    !(INBOX_MESSAGE_STATE_CHANGES as readonly string[]).includes(state)
   ) {
-    return `Inbox state must be one of: ${INBOX_MESSAGE_STATES.join(', ')}`;
+    return `Inbox state must be one of: ${INBOX_MESSAGE_STATE_CHANGES.join(', ')}`;
   }
 
   if (typeof filter !== 'object' || filter === null) {
@@ -853,14 +934,15 @@ function parseInboxActions(raw: unknown, messageId: string): InboxAction[] {
 }
 
 /**
- * Parses the bridged custom data for one message.
+ * Parses a bridged string map, such as a message's custom data or attribution.
  *
- * Custom data is metadata rather than payload, so a missing or malformed value falls back to an
- * empty object instead of dropping the message. Individual non-string values are dropped and
- * reported, since the contract is `Record<string, string>`.
+ * These are metadata rather than payload, so a missing or malformed value falls back to an empty
+ * object instead of dropping the message. Individual non-string values are dropped and reported,
+ * since the contract is `Record<string, string>`.
  */
-function parseInboxCustomData(
+function parseInboxStringMap(
   raw: unknown,
+  label: string,
   messageId: string
 ): Record<string, string> {
   if (raw === undefined || raw === null) {
@@ -869,32 +951,121 @@ function parseInboxCustomData(
 
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     console.warn(
-      `[Klaviyo] Ignoring custom data on inbox message ${messageId}: not an object`
+      `[Klaviyo] Ignoring ${label} on inbox message ${messageId}: not an object`
     );
     return {};
   }
 
-  const customData: Record<string, string> = {};
+  const map: Record<string, string> = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value === 'string') {
-      customData[key] = value;
+      map[key] = value;
     } else {
       console.warn(
-        `[Klaviyo] Ignoring non-string custom data value for key "${key}" on inbox message ${messageId}`
+        `[Klaviyo] Ignoring non-string ${label} value for key "${key}" on inbox message ${messageId}`
       );
     }
   }
 
-  return customData;
+  return map;
+}
+
+/** Parses bridged media, returning `undefined` when it has no usable URL. */
+function parseInboxMedia(raw: unknown): InboxMedia | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const { url, type } = raw as Record<string, unknown>;
+  if (!isNonEmptyString(url)) {
+    return undefined;
+  }
+
+  const mediaType = optionalString(type);
+  return mediaType !== undefined ? { url, type: mediaType } : { url };
+}
+
+/**
+ * Parses a bridged badge, returning `undefined` when it carries no usable field, so a push that
+ * never mentioned the badge stays without one.
+ */
+function parseInboxBadge(raw: unknown): InboxBadge | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const data = raw as Record<string, unknown>;
+  const apsBadge = optionalNumber(data.apsBadge);
+  const config = optionalString(data.config);
+  const value = optionalNumber(data.value);
+  const notificationCount = optionalNumber(data.notificationCount);
+
+  const badge: InboxBadge = {
+    ...(apsBadge !== undefined && { apsBadge }),
+    ...(config !== undefined && { config }),
+    ...(value !== undefined && { value }),
+    ...(notificationCount !== undefined && { notificationCount }),
+  };
+
+  return Object.keys(badge).length > 0 ? badge : undefined;
+}
+
+/**
+ * Parses a bridged content record, returning `null` when it is not a usable push or unknown
+ * content.
+ */
+function parseInboxContent(
+  raw: unknown,
+  messageId: string
+): InboxContent | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+
+  const data = raw as Record<string, unknown>;
+
+  if (data.type === 'unknown') {
+    if (!isNonEmptyString(data.rawType) || typeof data.json !== 'string') {
+      return null;
+    }
+    return { type: 'unknown', rawType: data.rawType, json: data.json };
+  }
+
+  if (data.type !== 'push') {
+    return null;
+  }
+
+  const receivedAt = optionalNumber(data.receivedAt);
+  if (receivedAt === undefined) {
+    return null;
+  }
+
+  const title = optionalString(data.title);
+  const body = optionalString(data.body);
+  const media = parseInboxMedia(data.media);
+  const badge = parseInboxBadge(data.badge);
+
+  return {
+    type: 'push',
+    actions: parseInboxActions(data.actions, messageId),
+    customData: parseInboxStringMap(data.customData, 'custom data', messageId),
+    receivedAt,
+    // Conditional spreads keep absent fields absent rather than present-but-undefined.
+    ...(title !== undefined && { title }),
+    ...(body !== undefined && { body }),
+    ...(media !== undefined && { media }),
+    ...(badge !== undefined && { badge }),
+  };
 }
 
 /**
  * Parses a raw bridged record into a validated {@link InboxMessage}.
  *
  * Returns `null` and logs a warning when a required field is missing or of the wrong type:
- * `id`, `defaultDestination` (with a usable `type`), `source`, `isRead` and `isArchived`. Those are
- * the fields a host cannot sensibly substitute a default for; everything optional is omitted from
- * the result when absent, so an absent field and an empty one stay distinguishable.
+ * `id`, `type`, `content` (a usable push or unknown content whose type matches `type`),
+ * `defaultDestination` (with a usable `type`), `sentAt`, `delivery` and `state`. Those are the fields
+ * a host cannot sensibly substitute a default for; everything optional is omitted from the result
+ * when absent, so an absent field and an empty one stay distinguishable.
  *
  * @param raw Raw message data from the native bridge
  * @returns A validated InboxMessage, or null when the record is unusable
@@ -909,16 +1080,20 @@ export function parseInboxMessage(raw: unknown): InboxMessage | null {
   const missingFields: string[] = [];
 
   if (!isNonEmptyString(data.id)) missingFields.push('id');
-  if (!isNonEmptyString(data.source)) missingFields.push('source');
-  if (typeof data.isRead !== 'boolean') missingFields.push('isRead');
-  if (typeof data.isArchived !== 'boolean') missingFields.push('isArchived');
+  if (!isNonEmptyString(data.delivery)) missingFields.push('delivery');
   if (optionalNumber(data.sentAt) === undefined) missingFields.push('sentAt');
-  if (optionalNumber(data.receivedAt) === undefined) {
-    missingFields.push('receivedAt');
-  }
+
+  const state = parseInboxMessageState(data.state);
+  if (state === null) missingFields.push('state');
 
   const defaultDestination = parseInboxDestination(data.defaultDestination);
   if (defaultDestination === null) missingFields.push('defaultDestination');
+
+  const id = typeof data.id === 'string' ? data.id : '';
+  const content = parseInboxContent(data.content, id);
+  if (content === null || data.type !== content.type) {
+    missingFields.push('content');
+  }
 
   if (missingFields.length > 0) {
     console.warn(
@@ -929,35 +1104,40 @@ export function parseInboxMessage(raw: unknown): InboxMessage | null {
     return null;
   }
 
-  const id = data.id as string;
   const title = optionalString(data.title);
   const body = optionalString(data.body);
-  const mediaUrl = optionalString(data.mediaUrl);
-  const mediaType = optionalString(data.mediaType);
-  const collapseId = optionalString(data.collapseId);
-  // `null` is meaningful here — it means "the push asked for no badge change" — so it is preserved
-  // rather than collapsed into "absent".
-  const badge = data.badge === null ? null : optionalNumber(data.badge);
+  const thumbnailUrl = optionalString(data.thumbnailUrl);
+  const validContent = content as InboxContent;
 
   return {
     id,
+    type: validContent.type,
+    content: validContent,
     defaultDestination: defaultDestination as InboxDestination,
-    customData: parseInboxCustomData(data.customData, id),
-    actions: parseInboxActions(data.actions, id),
     sentAt: data.sentAt as number,
-    receivedAt: data.receivedAt as number,
-    isRead: data.isRead as boolean,
-    isArchived: data.isArchived as boolean,
-    source: data.source as string,
+    delivery: data.delivery as string,
+    state: state as InboxMessageState,
+    attribution: parseInboxStringMap(data.attribution, 'attribution', id),
     // Conditional spreads keep absent fields absent rather than present-but-undefined, so a
     // consumer's `Object.keys` or deep-equality check sees the same shape the native SDK emitted.
     ...(title !== undefined && { title }),
     ...(body !== undefined && { body }),
-    ...(mediaUrl !== undefined && { mediaUrl }),
-    ...(mediaType !== undefined && { mediaType }),
-    ...(collapseId !== undefined && { collapseId }),
-    ...(badge !== undefined && { badge }),
+    ...(thumbnailUrl !== undefined && { thumbnailUrl }),
   };
+}
+
+/** Parses a bridged read and archived state, returning `null` unless both are booleans. */
+function parseInboxMessageState(raw: unknown): InboxMessageState | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+
+  const { isRead, isArchived } = raw as Record<string, unknown>;
+  if (typeof isRead !== 'boolean' || typeof isArchived !== 'boolean') {
+    return null;
+  }
+
+  return { isRead, isArchived };
 }
 
 /**
