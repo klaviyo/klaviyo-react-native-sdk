@@ -314,7 +314,7 @@ Creates `rel/X.Y.Z` from `base` with a `rel: bump version to X.Y.Z` commit by gi
 
 Outputs: `version`, `branch`, `created`, `pr_url`, `triggered_by`.
 Permissions: `contents: write`, `pull-requests: write`, `issues: write`.
-Secrets (`secrets: inherit`): `X_REPO_PAT` (only for dispatches), `SLACK_BOT_TOKEN`.
+Secrets (`secrets: inherit`): `MAGE_APP_ID` and `MAGE_APP_PRIVATE_KEY` (the `klaviyo-mage` GitHub App, for the release PR and dispatches; when `MAGE_APP_ID` is unset, the release PR uses `github.token` and dispatches use `X_REPO_PAT`), `SLACK_BOT_TOKEN`.
 
 ```yaml
 on:

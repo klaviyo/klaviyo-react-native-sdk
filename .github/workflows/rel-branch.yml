@@ -110,11 +110,34 @@ jobs:
       PIN_BRANCH: chore/pin-natives-${{ needs.rel_branch.outputs.version }}
       ANDROID: ${{ inputs.android || github.event.client_payload.android }}
       IOS: ${{ inputs.ios || github.event.client_payload.ios }}
+      MAGE_APP_ID: ${{ secrets.MAGE_APP_ID }}
     steps:
+      - name: Create klaviyo-mage token
+        id: app-token
+        if: env.MAGE_APP_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ env.MAGE_APP_ID }}
+          private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
+          owner: klaviyo
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Use klaviyo-mage git identity
+        if: steps.app-token.outputs.token
+        run: |
+          {
+            echo "GIT_AUTHOR_NAME=klaviyo-mage[bot]"
+            echo "GIT_AUTHOR_EMAIL=367056990+klaviyo-mage[bot]@users.noreply.github.com"
+            echo "GIT_COMMITTER_NAME=klaviyo-mage[bot]"
+            echo "GIT_COMMITTER_EMAIL=367056990+klaviyo-mage[bot]@users.noreply.github.com"
+          } >> "$GITHUB_ENV"
+
       - name: Check out release branch
         uses: actions/checkout@v7
         with:
-          token: ${{ secrets.X_REPO_PAT }}
+          token: ${{ steps.app-token.outputs.token || secrets.X_REPO_PAT }}
           ref: ${{ needs.rel_branch.outputs.branch }}
           fetch-depth: 0
 
@@ -236,7 +259,7 @@ jobs:
         id: pr
         if: steps.commit.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.X_REPO_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.X_REPO_PAT }}
           SUMMARY: ${{ steps.commit.outputs.summary }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -248,7 +271,7 @@ jobs:
 
           url=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$PIN_BRANCH" --base "$BRANCH" --state open --json url --jq '.[0].url // empty')
           if [ -n "$url" ]; then
-            gh pr edit "$url" --body "$body"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/${url##*/}" -f "body=$body" > /dev/null
           else
             url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$BRANCH" --head "$PIN_BRANCH" --title "$title" --body "$body")
           fi
