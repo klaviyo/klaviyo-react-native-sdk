@@ -214,6 +214,30 @@ jobs:
           fi
           echo "value=$value" >> "$GITHUB_OUTPUT"
 
+      - name: List klaviyo-mage token repositories
+        id: app-repos
+        if: env.MAGE_APP_CLIENT_ID != ''
+        env:
+          TARGETS: ${{ inputs.dispatch-targets }}
+        run: |
+          set -euo pipefail
+
+          read -ra targets <<< "$TARGETS"
+          list=$(printf '%s\n' "${GITHUB_REPOSITORY#*/}" "${targets[@]}" | sort -u | paste -sd, -)
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+      - name: Create klaviyo-mage token
+        id: app-token
+        if: steps.app-repos.outputs.list != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.MAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
+          owner: klaviyo
+          repositories: ${{ steps.app-repos.outputs.list }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create branch
         id: push
         env:
@@ -249,30 +273,6 @@ jobs:
             echo "::error::Push of $BRANCH was rejected"
             exit 1
           fi
-
-      - name: List klaviyo-mage token repositories
-        id: app-repos
-        if: env.MAGE_APP_CLIENT_ID != ''
-        env:
-          TARGETS: ${{ inputs.dispatch-targets }}
-        run: |
-          set -euo pipefail
-
-          read -ra targets <<< "$TARGETS"
-          list=$(printf '%s\n' "${GITHUB_REPOSITORY#*/}" "${targets[@]}" | sort -u | paste -sd, -)
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-
-      - name: Create klaviyo-mage token
-        id: app-token
-        if: steps.app-repos.outputs.list != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ env.MAGE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
-          owner: klaviyo
-          repositories: ${{ steps.app-repos.outputs.list }}
-          permission-contents: write
-          permission-pull-requests: write
 
       - name: Open draft PR
         id: pr
@@ -353,7 +353,7 @@ jobs:
 
       - name: Dispatch native pin to wrapper SDKs
         id: dispatch
-        if: steps.push.outputs.created == 'true' && inputs.dispatch-targets != ''
+        if: ${{ !cancelled() && steps.push.outputs.created == 'true' && inputs.dispatch-targets != '' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.X_REPO_PAT }}
