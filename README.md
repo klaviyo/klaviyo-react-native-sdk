@@ -1014,18 +1014,7 @@ const unread = await Klaviyo.fetchUnreadCount();
 
 Reads cover the company the SDK was initialized with, so they return empty results until `Klaviyo.initialize` has run. A failure rejects with an `InboxError` carrying a stable `InboxErrorCode`.
 
-#### The message
-
-A message is an envelope every message has, and typed `content`:
-
-| Field                           | Meaning                                                                                                                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`, `sentAt`, `delivery`      | The message ID, the server send time (ms since the epoch), and how it reached the inbox (`'captured'`, `'server'` or `'external'`).                                                                                                        |
-| `type`, `content`               | `'push'` or `'unknown'`, the same as `content.type`. A push's `content` has the full `title` and `body`, `media`, `actions`, `customData`, `badge` and `receivedAt`. An unknown message's `content` has the `rawType` and the `json` text. |
-| `title`, `body`, `thumbnailUrl` | What a list row shows. `thumbnailUrl` is only ever an image.                                                                                                                                                                               |
-| `defaultDestination`            | What tapping the message does.                                                                                                                                                                                                             |
-| `state`                         | `{ isRead, isArchived }`, the message's local state.                                                                                                                                                                                       |
-| `attribution`                   | Every tracking entry the push carried, as strings.                                                                                                                                                                                         |
+A message has an envelope and typed `content`. Check `content.type` to reach a push's `actions` and `customData`:
 
 ```typescript
 if (message.content.type === 'push') {
