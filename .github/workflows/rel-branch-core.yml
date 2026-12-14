@@ -1,7 +1,7 @@
 name: Release Branch Core
 
 # Shared rel/X.Y.Z branch creation for every Klaviyo mobile SDK. Called from
-# each SDK's rel-branch.yml with `secrets: inherit` (MAGE_APP_ID, MAGE_APP_PRIVATE_KEY,
+# each SDK's rel-branch.yml with `secrets: inherit` (MAGE_APP_CLIENT_ID, MAGE_APP_PRIVATE_KEY,
 # X_REPO_PAT, SLACK_BOT_TOKEN).
 # Creates the branch from base with the bot version bump commit, opens its draft
 # release PR into master, sends each wrapper a `native-rel-branch`
@@ -116,7 +116,7 @@ jobs:
       GIT_AUTHOR_EMAIL: 41898333+github-actions[bot]@users.noreply.github.com
       GIT_COMMITTER_NAME: github-actions[bot]
       GIT_COMMITTER_EMAIL: 41898333+github-actions[bot]@users.noreply.github.com
-      MAGE_APP_ID: ${{ secrets.MAGE_APP_ID }}
+      MAGE_APP_CLIENT_ID: ${{ secrets.MAGE_APP_CLIENT_ID }}
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       branch: ${{ steps.resolve.outputs.branch }}
@@ -252,7 +252,7 @@ jobs:
 
       - name: List klaviyo-mage token repositories
         id: app-repos
-        if: env.MAGE_APP_ID != ''
+        if: env.MAGE_APP_CLIENT_ID != ''
         env:
           TARGETS: ${{ inputs.dispatch-targets }}
         run: |
@@ -267,7 +267,7 @@ jobs:
         if: steps.app-repos.outputs.list != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ env.MAGE_APP_ID }}
+          client-id: ${{ env.MAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
           owner: klaviyo
           repositories: ${{ steps.app-repos.outputs.list }}
