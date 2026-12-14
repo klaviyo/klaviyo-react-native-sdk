@@ -110,20 +110,17 @@ jobs:
       PIN_BRANCH: chore/pin-natives-${{ needs.rel_branch.outputs.version }}
       ANDROID: ${{ inputs.android || github.event.client_payload.android }}
       IOS: ${{ inputs.ios || github.event.client_payload.ios }}
-      MAGE_APP_CLIENT_ID: ${{ secrets.MAGE_APP_CLIENT_ID }}
     steps:
       - name: Create klaviyo-mage token
         id: app-token
-        if: env.MAGE_APP_CLIENT_ID != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ env.MAGE_APP_CLIENT_ID }}
+          client-id: ${{ secrets.MAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 
       - name: Use klaviyo-mage git identity
-        if: steps.app-token.outputs.token
         run: |
           {
             echo "GIT_AUTHOR_NAME=klaviyo-mage[bot]"
@@ -135,7 +132,7 @@ jobs:
       - name: Check out release branch
         uses: actions/checkout@v7
         with:
-          token: ${{ steps.app-token.outputs.token || secrets.X_REPO_PAT }}
+          token: ${{ steps.app-token.outputs.token }}
           ref: ${{ needs.rel_branch.outputs.branch }}
           fetch-depth: 0
 
@@ -257,7 +254,7 @@ jobs:
         id: pr
         if: steps.commit.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.X_REPO_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           SUMMARY: ${{ steps.commit.outputs.summary }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
