@@ -133,6 +133,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
           ref: ${{ needs.rel_branch.outputs.branch }}
           fetch-depth: 0
 
@@ -221,6 +222,7 @@ jobs:
       - name: Commit pin
         id: commit
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PIN_PATHS: android/gradle.properties klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb example/android/app/build.gradle example/ios/Podfile example/ios/Podfile.lock yarn.lock
         run: |
           set -euo pipefail
@@ -247,7 +249,7 @@ jobs:
           echo "summary=$summary" >> "$GITHUB_OUTPUT"
 
           git commit -m "chore: pin $summary"
-          git push origin "HEAD:refs/heads/$PIN_BRANCH"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$PIN_BRANCH"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Open pin PR
