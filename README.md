@@ -1022,7 +1022,7 @@ if (message.content.type === 'push') {
 }
 ```
 
-The `badge` on a push's content has four optional fields. iOS fills the ones the push set (`apsBadge`, `config`, `value`, `notificationCount`). Android gives the push's notification count, in `notificationCount`, and leaves the others out. It is not the inbox's unread count: use `Klaviyo.fetchUnreadCount()` for that.
+A push's `badge` is what the push set for the app icon, not the inbox's unread count: use `Klaviyo.fetchUnreadCount()` for that.
 
 ### Updating Message State
 
