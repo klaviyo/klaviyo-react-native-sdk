@@ -18,7 +18,9 @@ jest.mock(
   () => ({
     Klaviyo: {
       registerFormLifecycleHandler: jest.fn(() => jest.fn()),
+      registerFormWillDisplayHandler: jest.fn(),
       registerForInAppForms: jest.fn(),
+      unregisterFormWillDisplayHandler: jest.fn(),
       unregisterFromInAppForms: jest.fn(),
     },
   }),
@@ -28,6 +30,7 @@ jest.mock(
 it('unregisters on teardown only when the example requested registration', () => {
   useForms();
   mockCleanup?.();
+  expect(Klaviyo.unregisterFormWillDisplayHandler).toHaveBeenCalledTimes(1);
   expect(Klaviyo.unregisterFromInAppForms).not.toHaveBeenCalled();
 
   useForms().handleRegisterForms();

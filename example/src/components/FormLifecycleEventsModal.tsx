@@ -18,8 +18,10 @@ interface FormLifecycleEventsModalProps {
   onClear: () => void;
 }
 
-const eventLabel = (type: FormLifecycleEventType): string => {
+const eventLabel = (type: FormLifecycleLogEntry['event']['type']): string => {
   switch (type) {
+    case 'formWillDisplay':
+      return 'Will Display';
     case FormLifecycleEventType.Shown:
       return 'Shown';
     case FormLifecycleEventType.Dismissed:
@@ -81,6 +83,11 @@ export const FormLifecycleEventsModal: React.FC<
                 <Text
                   style={styles.eventDetail}
                 >{`formName: ${JSON.stringify(event.formName)}`}</Text>
+                {event.type === 'formWillDisplay' && (
+                  <Text style={styles.eventDetail}>
+                    {`formType: ${JSON.stringify(event.formType)}`}
+                  </Text>
+                )}
                 {event.type === FormLifecycleEventType.CtaClicked && (
                   <>
                     <Text

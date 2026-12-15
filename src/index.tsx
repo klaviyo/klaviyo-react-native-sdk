@@ -6,8 +6,13 @@ import {
   formatProfile,
 } from './Profile';
 import type { Event } from './Event';
-import type { FormConfiguration, FormLifecycleHandler } from './Forms';
+import type {
+  FormConfiguration,
+  FormLifecycleHandler,
+  FormWillDisplayHandler,
+} from './Forms';
 import { formatFormConfiguration, parseFormLifecycleEvent } from './Forms';
+import { isNonEmptyString } from './validation';
 import type { Geofence } from './Geofencing';
 import type { AuthTokenProvider } from './AuthToken';
 import {
@@ -51,6 +56,14 @@ function isLocationAvailable(): boolean {
 
 // Track active lifecycle subscription to prevent duplicate listeners
 let activeLifecycleSubscription: { remove: () => void } | null = null;
+let activeFormGateSubscription: { remove: () => void } | null = null;
+let formsEventEmitter: InstanceType<typeof NativeEventEmitter> | null = null;
+
+function getFormsEventEmitter() {
+  return (formsEventEmitter ??= new NativeEventEmitter(
+    NativeModules.KlaviyoReactNativeSdk
+  ));
+}
 
 const formsEpochPrefix = `${Date.now()}-${Math.random()}`;
 let formsEpochSequence = 0;
@@ -185,6 +198,10 @@ export const Klaviyo: KlaviyoInterface = {
       return false;
     }
   },
+  openForm(formId: string): void {
+    if (!isFormsAvailable()) return;
+    KlaviyoReactNativeSdk.openForm(formId);
+  },
   registerGeofencing(): void {
     if (!isLocationAvailable()) return;
     KlaviyoReactNativeSdk.registerGeofencing();
@@ -235,27 +252,58 @@ export const Klaviyo: KlaviyoInterface = {
       activeLifecycleSubscription = null;
     }
 
-    const eventEmitter = new NativeEventEmitter(
-      NativeModules.KlaviyoReactNativeSdk
-    );
-
-    activeLifecycleSubscription = eventEmitter.addListener(
+    const subscription = getFormsEventEmitter().addListener(
       'FormLifecycleEvent',
       (data: Record<string, unknown>) => {
         const event = parseFormLifecycleEvent(data);
-        if (event !== null) {
-          handler(event);
-        }
+        if (event !== null) handler(event);
       }
     );
 
     KlaviyoReactNativeSdk.registerFormLifecycleHandler();
 
+    activeLifecycleSubscription = subscription;
+
     return () => {
-      activeLifecycleSubscription?.remove();
+      if (activeLifecycleSubscription !== subscription) return;
+      subscription.remove();
       activeLifecycleSubscription = null;
       KlaviyoReactNativeSdk.unregisterFormLifecycleHandler();
     };
+  },
+  registerFormWillDisplayHandler(handler: FormWillDisplayHandler): void {
+    if (!isFormsAvailable()) return;
+
+    activeFormGateSubscription?.remove();
+    activeFormGateSubscription = getFormsEventEmitter().addListener(
+      'FormWillDisplay',
+      (data: Record<string, unknown>) => {
+        const { requestId, formId, formName, formType } = data;
+        if (!isNonEmptyString(requestId)) return;
+
+        let allowed = true;
+        if (isNonEmptyString(formId) && isNonEmptyString(formType)) {
+          try {
+            allowed =
+              handler({
+                formId,
+                formName: typeof formName === 'string' ? formName : '',
+                formType,
+              }) !== false;
+          } catch {
+            console.error('[Klaviyo] Form display handler threw.');
+          }
+        }
+        KlaviyoReactNativeSdk.respondToFormWillDisplay(requestId, allowed);
+      }
+    );
+    KlaviyoReactNativeSdk.registerFormWillDisplayHandler();
+  },
+  unregisterFormWillDisplayHandler(): void {
+    if (!activeFormGateSubscription) return;
+    activeFormGateSubscription.remove();
+    activeFormGateSubscription = null;
+    KlaviyoReactNativeSdk.unregisterFormWillDisplayHandler();
   },
   registerAuthTokenProvider(provider: AuthTokenProvider): void {
     // Clean up any existing subscription before re-registering so the new
@@ -334,6 +382,7 @@ if (typeof module !== 'undefined') {
     hot?: { dispose(callback: () => void): void };
   };
   hotModule.hot?.dispose(() => {
+    Klaviyo.unregisterFormWillDisplayHandler();
     if (formsRegistrationEpoch !== null) {
       Klaviyo.unregisterFromInAppForms();
     }
@@ -354,6 +403,8 @@ export type {
   FormConfiguration,
   FormLifecycleEvent,
   FormLifecycleHandler,
+  FormWillDisplay,
+  FormWillDisplayHandler,
 } from './Forms';
 export type { KlaviyoDeepLinkAPI } from './KlaviyoDeepLinkAPI';
 export type { Geofence } from './Geofencing';

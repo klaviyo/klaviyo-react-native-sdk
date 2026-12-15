@@ -43,10 +43,14 @@ jest.mock('react-native', () => {
         createSubscription: jest.fn(),
         registerForInAppForms: jest.fn(),
         unregisterFromInAppForms: jest.fn(),
+        openForm: jest.fn(),
         startFormsPreview: jest.fn(),
         endFormsPreview: jest.fn(),
         handleFormsPreviewLink: jest.fn(),
         registerFormLifecycleHandler: jest.fn(),
+        registerFormWillDisplayHandler: jest.fn(),
+        unregisterFormWillDisplayHandler: jest.fn(),
+        respondToFormWillDisplay: jest.fn(),
         unregisterFormLifecycleHandler: jest.fn(),
         registerAuthTokenProvider: jest.fn(),
         unregisterAuthTokenProvider: jest.fn(),
@@ -378,6 +382,22 @@ describe('Klaviyo SDK', () => {
   });
 
   describe('in-app forms', () => {
+    it.each(['form-id', '  form-id  ', 'quote\'"\\\n-id', '   '])(
+      'submits the exact form ID %p as a void command',
+      (formId) => {
+        const native = NativeModules.KlaviyoReactNativeSdk;
+        native.openForm.mockReturnValueOnce(true);
+
+        expect(Klaviyo.openForm(formId)).toBeUndefined();
+
+        expect(native.openForm).toHaveBeenCalledTimes(1);
+        expect(native.openForm).toHaveBeenCalledWith(formId);
+        expect(native.registerForInAppForms).not.toHaveBeenCalled();
+        expect(native.unregisterFromInAppForms).not.toHaveBeenCalled();
+        expect(eventListeners.KlaviyoFormsFailure ?? []).toHaveLength(0);
+      }
+    );
+
     it('should register for in-app forms with configuration', () => {
       const config = {
         sessionTimeoutDuration: 3600,
@@ -491,6 +511,16 @@ describe('Klaviyo SDK', () => {
         );
         expect(
           NativeModules.KlaviyoReactNativeSdk.unregisterFromInAppForms
+        ).not.toHaveBeenCalled();
+
+        consoleErrorSpy.mockClear();
+
+        expect(Klaviyo.openForm('form-id')).toBeUndefined();
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('KlaviyoForms')
+        );
+        expect(
+          NativeModules.KlaviyoReactNativeSdk.openForm
         ).not.toHaveBeenCalled();
       } finally {
         NativeModules.KlaviyoReactNativeSdk.getConstants.mockReturnValue(
@@ -943,6 +973,63 @@ describe('Klaviyo SDK', () => {
     });
   });
 
+  describe('opt-in form display gate', () => {
+    const form = { formId: 'abc123', formName: '', formType: 'POPUP' };
+
+    it('does not turn a legacy observer return value into a gate decision', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation();
+      const observer = jest.fn(() => false);
+      const unsubscribe = Klaviyo.registerFormLifecycleHandler(observer);
+      try {
+        emitNativeEvent('FormLifecycleEvent', {
+          type: 'formWillDisplay',
+          ...form,
+        });
+        await Promise.resolve();
+        expect(observer).not.toHaveBeenCalled();
+        expect(
+          NativeModules.KlaviyoReactNativeSdk.respondToFormWillDisplay
+        ).not.toHaveBeenCalled();
+        expect(
+          NativeModules.KlaviyoReactNativeSdk.registerFormWillDisplayHandler
+        ).not.toHaveBeenCalled();
+      } finally {
+        unsubscribe();
+        warn.mockRestore();
+      }
+    });
+
+    it('uses the dedicated synchronous handler and replies by request ID', () => {
+      const handler = jest.fn(() => false);
+      Klaviyo.registerFormWillDisplayHandler(handler);
+      try {
+        emitNativeEvent('FormWillDisplay', { requestId: 'request-1', ...form });
+        expect(handler).toHaveBeenCalledWith(form);
+        expect(
+          NativeModules.KlaviyoReactNativeSdk.respondToFormWillDisplay
+        ).toHaveBeenCalledWith('request-1', false);
+      } finally {
+        Klaviyo.unregisterFormWillDisplayHandler();
+      }
+    });
+
+    it('allows an attempt when the gate throws', () => {
+      const error = jest.spyOn(console, 'error').mockImplementation();
+      Klaviyo.registerFormWillDisplayHandler(() => {
+        throw new Error('gate failed');
+      });
+      try {
+        emitNativeEvent('FormWillDisplay', { requestId: 'request-2', ...form });
+        expect(
+          NativeModules.KlaviyoReactNativeSdk.respondToFormWillDisplay
+        ).toHaveBeenCalledWith('request-2', true);
+      } finally {
+        Klaviyo.unregisterFormWillDisplayHandler();
+        error.mockRestore();
+      }
+    });
+  });
+
   describe('form lifecycle events', () => {
     it('should register native handler and forward formShown events', () => {
       const handler = jest.fn();
@@ -1266,6 +1353,39 @@ describe('Klaviyo SDK', () => {
       expect(
         NativeModules.KlaviyoReactNativeSdk.respondToAuthTokenRequest
       ).toHaveBeenCalledWith('req-1', { jwt: 'jwt-abc' });
+    });
+
+    it('keeps auth requests subscribed after lifecycle cleanup', async () => {
+      Klaviyo.registerAuthTokenProvider(() => Promise.resolve('jwt-active'));
+      const unsubscribe = Klaviyo.registerFormLifecycleHandler(() => false);
+
+      unsubscribe();
+      emitNativeEvent('klaviyo:authTokenRequested', { id: 'req-after-forms' });
+      await flushPromises();
+
+      expect(
+        NativeModules.KlaviyoReactNativeSdk.respondToAuthTokenRequest
+      ).toHaveBeenCalledWith('req-after-forms', { jwt: 'jwt-active' });
+    });
+
+    it('keeps form gating subscribed after auth provider cleanup', () => {
+      Klaviyo.registerAuthTokenProvider(() => Promise.resolve('jwt-active'));
+      Klaviyo.registerFormWillDisplayHandler(() => false);
+
+      try {
+        Klaviyo.unregisterAuthTokenProvider();
+        emitNativeEvent('FormWillDisplay', {
+          requestId: 'req-after-auth',
+          formId: 'form-after-auth',
+          formType: 'POPUP',
+        });
+
+        expect(
+          NativeModules.KlaviyoReactNativeSdk.respondToFormWillDisplay
+        ).toHaveBeenCalledWith('req-after-auth', false);
+      } finally {
+        Klaviyo.unregisterFormWillDisplayHandler();
+      }
     });
 
     it('routes an empty-string resolution through the failure path', async () => {

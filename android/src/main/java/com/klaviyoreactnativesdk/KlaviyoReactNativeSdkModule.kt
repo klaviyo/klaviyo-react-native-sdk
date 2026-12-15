@@ -25,16 +25,20 @@ import com.klaviyo.core.Registry
 import com.klaviyo.core.config.Config
 import com.klaviyo.core.config.Log
 import com.klaviyo.core.utils.AdvancedAPI
+import com.klaviyo.forms.FormDisplayReply
 import com.klaviyo.forms.FormLifecycleEvent
 import com.klaviyo.forms.FormsProvider
 import com.klaviyo.forms.InAppFormsConfig
 import com.klaviyo.forms.InAppFormsFailureHandler
 import com.klaviyo.forms.endFormsPreview
 import com.klaviyo.forms.handleFormsPreviewLink
+import com.klaviyo.forms.openForm
 import com.klaviyo.forms.registerForInAppForms
+import com.klaviyo.forms.registerFormDisplayBridgeHandler
 import com.klaviyo.forms.registerFormLifecycleHandler
 import com.klaviyo.forms.startFormsPreview
 import com.klaviyo.forms.unregisterFormLifecycleHandler
+import com.klaviyo.forms.unregisterFormWillDisplayHandler
 import com.klaviyo.forms.unregisterFromInAppForms
 import com.klaviyo.location.GeofencingProvider
 import com.klaviyo.location.LocationManager
@@ -64,6 +68,7 @@ class KlaviyoReactNativeSdkModule(
     private const val WHATSAPP = "whatsapp"
     private var formsOwner: WeakReference<KlaviyoReactNativeSdkModule>? = null
     private var lifecycleOwner: WeakReference<KlaviyoReactNativeSdkModule>? = null
+    private var displayGateOwner: WeakReference<KlaviyoReactNativeSdkModule>? = null
   }
 
   private val formsGeneration = AtomicLong()
@@ -71,6 +76,9 @@ class KlaviyoReactNativeSdkModule(
   @Volatile private var invalidated = false
   private var formsRegistrationEpoch: String? = null
   private var formsFailureForwarder: InAppFormsFailureHandler? = null
+
+  @OptIn(AdvancedAPI::class)
+  private val pendingFormDisplayReplies = mutableMapOf<String, FormDisplayReply>()
 
   private fun sendEvent(
     eventName: String,
@@ -297,6 +305,21 @@ class KlaviyoReactNativeSdkModule(
     }
   }
 
+  @ReactMethod
+  fun openForm(formId: String) {
+    val generation = formsGeneration.get()
+    UiThreadUtil.runOnUiThread {
+      if (invalidated || formsGeneration.get() != generation) return@runOnUiThread
+      try {
+        Klaviyo.openForm(formId)
+      } catch (e: MissingKlaviyoModule) {
+        Registry.log.error("Forms module is not available", e)
+      } catch (e: Exception) {
+        Registry.log.error("Android unable to open form on main thread", e)
+      }
+    }
+  }
+
   private fun ReadableMap?.finiteSeconds(key: String): Double? {
     if (this == null || !hasKey(key) || isNull(key)) return null
     if (getType(key) == ReadableType.Number) {
@@ -325,6 +348,7 @@ class KlaviyoReactNativeSdkModule(
     UiThreadUtil.runOnUiThread {
       clearFormsRegistration()
       clearFormLifecycleHandler()
+      clearFormWillDisplayHandler()
     }
     super.invalidate()
   }
@@ -675,6 +699,66 @@ class KlaviyoReactNativeSdkModule(
     lifecycleOwner = null
     try {
       Klaviyo.unregisterFormLifecycleHandler()
+    } catch (e: MissingKlaviyoModule) {
+      Registry.log.error("Forms module is not available", e)
+    }
+  }
+
+  @OptIn(AdvancedAPI::class)
+  @ReactMethod
+  fun registerFormWillDisplayHandler() {
+    UiThreadUtil.runOnUiThread {
+      if (invalidated) return@runOnUiThread
+      try {
+        val weakModule = WeakReference(this)
+        Klaviyo.registerFormDisplayBridgeHandler { form, reply ->
+          val module = weakModule.get()
+          if (module == null || module.invalidated || displayGateOwner?.get() !== module) {
+            reply.resolve(true)
+            return@registerFormDisplayBridgeHandler
+          }
+          val requestId = UUID.randomUUID().toString()
+          val params =
+            Arguments.createMap().apply {
+              putString("requestId", requestId)
+              putString("formId", form.formId)
+              putString("formName", form.formName)
+              putString("formType", form.formType)
+            }
+          module.pendingFormDisplayReplies[requestId] = reply
+          reply.onFinished { weakModule.get()?.pendingFormDisplayReplies?.remove(requestId) }
+          if (!module.sendEvent("FormWillDisplay", params)) reply.resolve(true)
+        }
+        displayGateOwner = weakModule
+      } catch (e: MissingKlaviyoModule) {
+        Registry.log.error("Forms module is not available", e)
+      }
+    }
+  }
+
+  @OptIn(AdvancedAPI::class)
+  @ReactMethod
+  fun respondToFormWillDisplay(
+    requestId: String,
+    accepted: Boolean,
+  ) {
+    UiThreadUtil.runOnUiThread {
+      pendingFormDisplayReplies.remove(requestId)?.resolve(accepted)
+    }
+  }
+
+  @ReactMethod
+  fun unregisterFormWillDisplayHandler() {
+    UiThreadUtil.runOnUiThread { clearFormWillDisplayHandler() }
+  }
+
+  @OptIn(AdvancedAPI::class)
+  private fun clearFormWillDisplayHandler() {
+    pendingFormDisplayReplies.values.toList().forEach { it.resolve(true) }
+    if (displayGateOwner?.get() !== this) return
+    displayGateOwner = null
+    try {
+      Klaviyo.unregisterFormWillDisplayHandler()
     } catch (e: MissingKlaviyoModule) {
       Registry.log.error("Forms module is not available", e)
     }
