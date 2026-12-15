@@ -37,11 +37,11 @@ updates:
           - '*'
     ignore:
       # Held until the turbo 2 migration (MAGE-1889). Remove in that change.
-      # ignore also covers security updates, so turbo 2 stays out of the
-      # security group too.
+      # A version range, not update-types: update-types ignores apply only to
+      # version updates, so turbo 2 would still land in the security group.
       - dependency-name: 'turbo'
-        update-types:
-          - 'version-update:semver-major'
+        versions:
+          - '>= 2.0.0'
   - package-ecosystem: gradle
     directories:
       - '/android'
