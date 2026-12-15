@@ -14,6 +14,7 @@
 
 static __weak KlaviyoReactNativeSdk *formsOwner;
 static __weak KlaviyoReactNativeSdk *lifecycleOwner;
+static __weak KlaviyoReactNativeSdk *displayGateOwner;
 
 @implementation KlaviyoReactNativeSdk
 RCT_EXPORT_MODULE()
@@ -24,7 +25,7 @@ RCT_EXPORT_MODULE()
 }
 
 - (NSArray<NSString *> *)supportedEvents {
-    return @[@"FormLifecycleEvent", @"KlaviyoFormsFailure", @"klaviyo:authTokenRequested"];
+    return @[@"FormLifecycleEvent", @"FormWillDisplay", @"KlaviyoFormsFailure", @"klaviyo:authTokenRequested"];
 }
 
 // The values here eventually should come from the iOS SDK once exposed there.
@@ -196,6 +197,14 @@ RCT_EXPORT_METHOD(unregisterFromInAppForms) {
     });
 }
 
+RCT_EXPORT_METHOD(openForm:(NSString *)formId) {
+    NSUInteger generation = self.formsGeneration;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.formsInvalidated || self.formsGeneration != generation) return;
+        [KlaviyoBridge openForm:formId];
+    });
+}
+
 - (void)clearFormsRegistrationUnregisteringIfUnowned:(BOOL)unregisterIfUnowned {
     self.formsRegistrationEpoch = nil;
     self.formsFailureForwarder = nil;
@@ -213,6 +222,7 @@ RCT_EXPORT_METHOD(unregisterFromInAppForms) {
     dispatch_async(dispatch_get_main_queue(), ^{
         [self clearFormsRegistrationUnregisteringIfUnowned:NO];
         [self clearFormLifecycleHandler];
+        [self clearFormWillDisplayHandler];
     });
     [super invalidate];
 }
@@ -261,6 +271,39 @@ RCT_EXPORT_METHOD(unregisterFormLifecycleHandler) {
     if (lifecycleOwner != self) return;
     lifecycleOwner = nil;
     [KlaviyoBridge unregisterFormLifecycleHandler];
+}
+
+RCT_EXPORT_METHOD(registerFormWillDisplayHandler) {
+    __weak __typeof__(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.formsInvalidated) return;
+        displayGateOwner = self;
+        [KlaviyoBridge registerFormWillDisplayHandlerWithEmit:^BOOL(NSDictionary *request) {
+            __strong __typeof__(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || strongSelf.formsInvalidated || displayGateOwner != strongSelf) return NO;
+            [strongSelf sendEventWithName:@"FormWillDisplay" body:request];
+            return YES;
+        }];
+    });
+}
+
+RCT_EXPORT_METHOD(respondToFormWillDisplay: (NSString *)requestId accepted:(BOOL)accepted) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.formsInvalidated) return;
+        [KlaviyoBridge respondToFormWillDisplayWithRequestId:requestId accepted:accepted];
+    });
+}
+
+RCT_EXPORT_METHOD(unregisterFormWillDisplayHandler) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self clearFormWillDisplayHandler];
+    });
+}
+
+- (void)clearFormWillDisplayHandler {
+    if (displayGateOwner != self) return;
+    displayGateOwner = nil;
+    [KlaviyoBridge unregisterFormWillDisplayHandler];
 }
 
 RCT_EXPORT_METHOD(registerAuthTokenProvider) {
