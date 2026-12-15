@@ -1,7 +1,7 @@
 import Foundation
 import KlaviyoSwift
 #if canImport(KlaviyoForms)
-import KlaviyoForms
+@_spi(KlaviyoPrivate) import KlaviyoForms
 #endif
 #if canImport(KlaviyoLocation)
 @_spi(KlaviyoPrivate) import KlaviyoLocation
@@ -9,6 +9,9 @@ import KlaviyoForms
 
 @objc
 public class KlaviyoBridge: NSObject {
+    #if canImport(KlaviyoForms)
+    @MainActor private static var pendingFormDisplayReplies: [String: FormDisplayReply] = [:]
+    #endif
     enum ProfileProperty: String, CaseIterable {
         case email = "email"
         case phoneNumber = "phone_number"
@@ -149,6 +152,14 @@ public class KlaviyoBridge: NSObject {
 
     @MainActor
     @objc
+    public static func openForm(_ formId: String) {
+        #if canImport(KlaviyoForms)
+        KlaviyoSDK().openForm(formId)
+        #endif
+    }
+
+    @MainActor
+    @objc
     public static func registerFormLifecycleHandler(callback: @escaping ([String: Any]) -> Void) {
         #if canImport(KlaviyoForms)
         KlaviyoSDK().registerFormLifecycleHandler { event in
@@ -176,6 +187,42 @@ public class KlaviyoBridge: NSObject {
     public static func unregisterFormLifecycleHandler() {
         #if canImport(KlaviyoForms)
         KlaviyoSDK().unregisterFormLifecycleHandler()
+        #endif
+    }
+
+    @MainActor
+    @objc
+    public static func registerFormWillDisplayHandler(emit: @escaping ([String: Any]) -> Bool) {
+        #if canImport(KlaviyoForms)
+        KlaviyoSDK().registerFormDisplayBridgeHandler { form, reply in
+            let requestId = UUID().uuidString
+            pendingFormDisplayReplies[requestId] = reply
+            reply.onFinished { _ = pendingFormDisplayReplies.removeValue(forKey: requestId) }
+            let emitted = emit([
+                "requestId": requestId,
+                "formId": form.formId,
+                "formName": form.formName,
+                "formType": form.formType
+            ])
+            if !emitted { reply.resolve(true) }
+        }
+        #endif
+    }
+
+    @MainActor
+    @objc
+    public static func respondToFormWillDisplay(requestId: String, accepted: Bool) {
+        #if canImport(KlaviyoForms)
+        pendingFormDisplayReplies.removeValue(forKey: requestId)?.resolve(accepted)
+        #endif
+    }
+
+    @MainActor
+    @objc
+    public static func unregisterFormWillDisplayHandler() {
+        #if canImport(KlaviyoForms)
+        KlaviyoSDK().unregisterFormWillDisplayHandler()
+        Array(pendingFormDisplayReplies.values).forEach { $0.resolve(true) }
         #endif
     }
 

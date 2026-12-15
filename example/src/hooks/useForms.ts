@@ -1,5 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Klaviyo, type FormLifecycleEvent } from 'klaviyo-react-native-sdk';
+import {
+  Klaviyo,
+  type FormLifecycleEvent,
+  type FormWillDisplay,
+} from 'klaviyo-react-native-sdk';
 
 // A received event plus a monotonic id and wall-clock time, used by the
 // FormLifecycleEventsModal to render a chronological log. The id is assigned
@@ -7,7 +11,7 @@ import { Klaviyo, type FormLifecycleEvent } from 'klaviyo-react-native-sdk';
 export type FormLifecycleLogEntry = {
   id: number;
   receivedAt: number;
-  event: FormLifecycleEvent;
+  event: FormLifecycleEvent | (FormWillDisplay & { type: 'formWillDisplay' });
 };
 
 // Ring-buffer cap — new entries push oldest out once we hit this many.
@@ -15,6 +19,7 @@ const MAX_LIFECYCLE_EVENTS = 100;
 const MAX_FORM_RETRIES = 2;
 
 export function useForms() {
+  const [formId, setFormId] = useState('');
   const [formsRegistered, setFormsRegistered] = useState(false);
   const [formsFailed, setFormsFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
@@ -33,7 +38,7 @@ export function useForms() {
   // registerFormLifecycleHandler returns an unsubscribe function.
   useEffect(() => {
     console.log('[useForms] subscribing to form lifecycle events');
-    const unsubscribe = Klaviyo.registerFormLifecycleHandler((event) => {
+    const logEvent = (event: FormLifecycleLogEntry['event']) => {
       console.log('[useForms] lifecycle event:', event);
       const id = ++nextEventIdRef.current;
       setLifecycleEvents((prev) =>
@@ -42,10 +47,17 @@ export function useForms() {
           MAX_LIFECYCLE_EVENTS
         )
       );
+    };
+    const unsubscribe = Klaviyo.registerFormLifecycleHandler(logEvent);
+    Klaviyo.registerFormWillDisplayHandler((form) => {
+      logEvent({ type: 'formWillDisplay', ...form });
+      // Return false to block a form before display.
+      return true;
     });
     return () => {
       console.log('[useForms] unsubscribing from form lifecycle events');
       unsubscribe();
+      Klaviyo.unregisterFormWillDisplayHandler();
       if (registrationRequested.current) {
         Klaviyo.unregisterFromInAppForms();
       }
@@ -113,6 +125,12 @@ export function useForms() {
     }
   }, []);
 
+  const handleOpenForm = () => {
+    if (!formId.trim()) return;
+    Klaviyo.openForm(formId);
+    console.log('[useForms] open requested:', formId);
+  };
+
   const handleShowEventsModal = useCallback(() => {
     setEventsModalVisible(true);
   }, []);
@@ -131,6 +149,9 @@ export function useForms() {
     setFormsPreviewToken,
     handleApplyFormsPreviewToken,
     handleFormsPreviewEnabledChange,
+    formId,
+    setFormId,
+    handleOpenForm,
     formsRegistered,
     formsFailed,
     retriesRemaining: MAX_FORM_RETRIES - retryCount,

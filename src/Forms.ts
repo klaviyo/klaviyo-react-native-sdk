@@ -57,11 +57,23 @@ export interface KlaviyoFormsApi {
   handleFormsPreviewLink(url: string | null): Promise<boolean>;
 
   /**
+   * Requests a form by its exact ID after registering for in-app forms.
+   * Returning submits the command; lifecycle events report actual presentation.
+   */
+  openForm(formId: string): void;
+
+  /**
    * Register a handler to receive form lifecycle events.
    * @param handler Function to be called when form lifecycle events occur
    * @returns A function to unsubscribe from lifecycle events
    */
   registerFormLifecycleHandler(handler: FormLifecycleHandler): () => void;
+
+  /** Sets or replaces the synchronous handler that decides whether a form may display. */
+  registerFormWillDisplayHandler(handler: FormWillDisplayHandler): void;
+
+  /** Removes the display gate. Forms are allowed when no gate is registered. */
+  unregisterFormWillDisplayHandler(): void;
 }
 
 /**
@@ -217,6 +229,15 @@ export type FormLifecycleEvent =
  * Handler function type for form lifecycle events
  */
 export type FormLifecycleHandler = (event: FormLifecycleEvent) => void;
+
+export interface FormWillDisplay {
+  formId: string;
+  formName: string;
+  formType: string;
+}
+
+/** Return true to allow display or false to reject this attempt. */
+export type FormWillDisplayHandler = (form: FormWillDisplay) => boolean;
 
 const FORM_LIFECYCLE_EVENT_TYPES: readonly FormLifecycleEventType[] =
   Object.values(FormLifecycleEventType);
