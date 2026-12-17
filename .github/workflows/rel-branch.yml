@@ -111,10 +111,29 @@ jobs:
       ANDROID: ${{ inputs.android || github.event.client_payload.android }}
       IOS: ${{ inputs.ios || github.event.client_payload.ios }}
     steps:
+      - name: Create klaviyo-mage token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Use klaviyo-mage git identity
+        run: |
+          {
+            echo "GIT_AUTHOR_NAME=klaviyo-mage[bot]"
+            echo "GIT_AUTHOR_EMAIL=367056990+klaviyo-mage[bot]@users.noreply.github.com"
+            echo "GIT_COMMITTER_NAME=klaviyo-mage[bot]"
+            echo "GIT_COMMITTER_EMAIL=367056990+klaviyo-mage[bot]@users.noreply.github.com"
+          } >> "$GITHUB_ENV"
+
       - name: Check out release branch
         uses: actions/checkout@v7
         with:
-          token: ${{ secrets.X_REPO_PAT }}
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
           ref: ${{ needs.rel_branch.outputs.branch }}
           fetch-depth: 0
 
@@ -203,6 +222,7 @@ jobs:
       - name: Commit pin
         id: commit
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PIN_PATHS: android/gradle.properties klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb example/android/app/build.gradle example/ios/Podfile example/ios/Podfile.lock yarn.lock
         run: |
           set -euo pipefail
@@ -229,14 +249,14 @@ jobs:
           echo "summary=$summary" >> "$GITHUB_OUTPUT"
 
           git commit -m "chore: pin $summary"
-          git push origin "HEAD:refs/heads/$PIN_BRANCH"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$PIN_BRANCH"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Open pin PR
         id: pr
         if: steps.commit.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.X_REPO_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           SUMMARY: ${{ steps.commit.outputs.summary }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -248,7 +268,7 @@ jobs:
 
           url=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$PIN_BRANCH" --base "$BRANCH" --state open --json url --jq '.[0].url // empty')
           if [ -n "$url" ]; then
-            gh pr edit "$url" --body "$body"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/${url##*/}" -f "body=$body" > /dev/null
           else
             url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$BRANCH" --head "$PIN_BRANCH" --title "$title" --body "$body")
           fi

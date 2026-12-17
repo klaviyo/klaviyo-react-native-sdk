@@ -316,7 +316,7 @@ To skip a release version on scheduled runs, close its release PR without mergin
 
 Outputs: `version`, `branch`, `created`, `pr_url`, `triggered_by`.
 Permissions: `contents: write`, `pull-requests: write`, `issues: write`.
-Secrets (`secrets: inherit`): `X_REPO_PAT` (only for dispatches), `SLACK_BOT_TOKEN`.
+Secrets (`secrets: inherit`): `MAGE_APP_CLIENT_ID` and `MAGE_APP_PRIVATE_KEY` (the `klaviyo-mage` GitHub App, for the release PR and dispatches), `SLACK_BOT_TOKEN`.
 
 ```yaml
 on:
