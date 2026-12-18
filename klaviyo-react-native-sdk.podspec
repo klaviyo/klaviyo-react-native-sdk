@@ -29,7 +29,7 @@ Pod::Spec.new do |s|
 
   # These two lines are edited by ./configure-sdk.sh. Released builds must keep an exactVersion pin
   # (checked by .github/scripts/check-native-pins.sh).
-  klaviyo_swift_version = "5.7.0"
+  klaviyo_swift_version = "5.8.0"
   klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
   # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only, set by ./configure-sdk.sh).
   klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
