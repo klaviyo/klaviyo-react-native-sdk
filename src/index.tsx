@@ -608,12 +608,19 @@ export {
 } from './Inbox';
 export type {
   InboxAction,
+  InboxBadge,
   InboxChangeHandler,
   InboxClickOptions,
+  InboxContent,
   InboxDestination,
+  InboxMedia,
   InboxMessage,
+  InboxMessageState,
   InboxMessageStateChange,
+  InboxMessageType,
   InboxPage,
   InboxPageOptions,
+  InboxPushContent,
+  InboxUnknownContent,
   KlaviyoInboxApi,
 } from './Inbox';

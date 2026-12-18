@@ -14,18 +14,15 @@ import {
   validateInboxStateUpdate,
 } from '../Inbox';
 
-/** A complete, valid bridged message, as the native bridges emit one. */
-function validBridgedMessage(
+/** A complete, valid bridged push content, as the native bridges emit one. */
+function validBridgedPushContent(
   overrides: Record<string, unknown> = {}
 ): Record<string, unknown> {
   return {
-    id: 'msg-1',
-    title: 'Your order shipped',
-    body: 'Tracking is available',
-    defaultDestination: { type: 'deep_link', url: 'myapp://orders/1' },
-    mediaUrl: 'https://cdn.example.com/img.png',
-    mediaType: 'image/png',
-    customData: { orderId: '1', campaign: 'shipping' },
+    type: 'push',
+    title: 'Your order shipped (full)',
+    body: 'Tracking is available (full)',
+    media: { url: 'https://cdn.example.com/img.png', type: 'image/png' },
     actions: [
       {
         id: 'action-1',
@@ -33,15 +30,42 @@ function validBridgedMessage(
         destination: { type: 'open_url', url: 'https://example.com/track' },
       },
     ],
-    sentAt: 1_700_000_000_000,
+    customData: { orderId: '1', campaign: 'shipping' },
+    badge: { apsBadge: 3, config: 'set_count', value: 5, notificationCount: 7 },
     receivedAt: 1_700_000_001_000,
-    collapseId: 'collapse-1',
-    badge: 3,
-    isRead: false,
-    isArchived: false,
-    source: 'captured',
     ...overrides,
   };
+}
+
+/** A complete, valid bridged message, as the native bridges emit one. */
+function validBridgedMessage(
+  overrides: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return {
+    id: 'msg-1',
+    type: 'push',
+    content: validBridgedPushContent(),
+    title: 'Your order shipped',
+    body: 'Tracking is available',
+    thumbnailUrl: 'https://cdn.example.com/img.png',
+    defaultDestination: { type: 'deep_link', url: 'myapp://orders/1' },
+    sentAt: 1_700_000_000_000,
+    delivery: 'captured',
+    state: { isRead: false, isArchived: false },
+    attribution: { tm: 'tm-1', c: 'AbC123' },
+    ...overrides,
+  };
+}
+
+/** The bridged form of a message whose type this SDK has no case for. */
+function unknownBridgedMessage(
+  overrides: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return validBridgedMessage({
+    type: 'unknown',
+    content: { type: 'unknown', rawType: 'coupon', json: '{"code":"SAVE10"}' },
+    ...overrides,
+  });
 }
 
 describe('parseInboxMessage', () => {
@@ -58,26 +82,36 @@ describe('parseInboxMessage', () => {
   it('maps a complete bridged record to the public shape', () => {
     expect(parseInboxMessage(validBridgedMessage())).toEqual({
       id: 'msg-1',
+      type: 'push',
+      content: {
+        type: 'push',
+        title: 'Your order shipped (full)',
+        body: 'Tracking is available (full)',
+        media: { url: 'https://cdn.example.com/img.png', type: 'image/png' },
+        actions: [
+          {
+            id: 'action-1',
+            label: 'Track',
+            destination: { type: 'open_url', url: 'https://example.com/track' },
+          },
+        ],
+        customData: { orderId: '1', campaign: 'shipping' },
+        badge: {
+          apsBadge: 3,
+          config: 'set_count',
+          value: 5,
+          notificationCount: 7,
+        },
+        receivedAt: 1_700_000_001_000,
+      },
       title: 'Your order shipped',
       body: 'Tracking is available',
+      thumbnailUrl: 'https://cdn.example.com/img.png',
       defaultDestination: { type: 'deep_link', url: 'myapp://orders/1' },
-      mediaUrl: 'https://cdn.example.com/img.png',
-      mediaType: 'image/png',
-      customData: { orderId: '1', campaign: 'shipping' },
-      actions: [
-        {
-          id: 'action-1',
-          label: 'Track',
-          destination: { type: 'open_url', url: 'https://example.com/track' },
-        },
-      ],
       sentAt: 1_700_000_000_000,
-      receivedAt: 1_700_000_001_000,
-      collapseId: 'collapse-1',
-      badge: 3,
-      isRead: false,
-      isArchived: false,
-      source: 'captured',
+      delivery: 'captured',
+      state: { isRead: false, isArchived: false },
+      attribution: { tm: 'tm-1', c: 'AbC123' },
     });
     expect(consoleWarnSpy).not.toHaveBeenCalled();
   });
@@ -85,46 +119,67 @@ describe('parseInboxMessage', () => {
   it('preserves action order', () => {
     const message = parseInboxMessage(
       validBridgedMessage({
-        actions: [
-          { id: 'a', label: 'First', destination: { type: 'open_app' } },
-          { id: 'b', label: 'Second', destination: { type: 'open_app' } },
-          { id: 'c', label: 'Third', destination: { type: 'open_app' } },
-        ],
+        content: validBridgedPushContent({
+          actions: [
+            { id: 'a', label: 'First', destination: { type: 'open_app' } },
+            { id: 'b', label: 'Second', destination: { type: 'open_app' } },
+            { id: 'c', label: 'Third', destination: { type: 'open_app' } },
+          ],
+        }),
       })
     );
 
-    expect(message?.actions.map((action) => action.id)).toEqual([
-      'a',
-      'b',
-      'c',
-    ]);
+    expect(
+      message?.content.type === 'push' &&
+        message.content.actions.map((action) => action.id)
+    ).toEqual(['a', 'b', 'c']);
   });
 
   it('omits absent optional fields rather than emitting undefined', () => {
     const message = parseInboxMessage({
       id: 'msg-2',
+      type: 'push',
+      content: { type: 'push', receivedAt: 1_700_000_001_000 },
       defaultDestination: { type: 'open_app' },
       sentAt: 1_700_000_000_000,
-      receivedAt: 1_700_000_001_000,
-      isRead: true,
-      isArchived: false,
-      source: 'server',
+      delivery: 'server',
+      state: { isRead: true, isArchived: false },
     });
 
     expect(message).toEqual({
       id: 'msg-2',
+      type: 'push',
+      content: {
+        type: 'push',
+        actions: [],
+        customData: {},
+        receivedAt: 1_700_000_001_000,
+      },
       defaultDestination: { type: 'open_app' },
-      customData: {},
-      actions: [],
       sentAt: 1_700_000_000_000,
-      receivedAt: 1_700_000_001_000,
-      isRead: true,
-      isArchived: false,
-      source: 'server',
+      delivery: 'server',
+      state: { isRead: true, isArchived: false },
+      attribution: {},
     });
     // The distinction matters: a consumer's Object.keys or deep-equality check sees the same
     // shape the native SDK emitted.
     expect(Object.keys(message!)).not.toContain('title');
+    expect(Object.keys(message!)).not.toContain('thumbnailUrl');
+    expect(Object.keys(message!.content)).not.toContain('badge');
+    expect(Object.keys(message!.content)).not.toContain('media');
+  });
+
+  it('has no collapse id, whether it is bridged on the message or on the content', () => {
+    const message = parseInboxMessage(
+      validBridgedMessage({
+        collapseId: 'collapse-1',
+        content: validBridgedPushContent({ collapseId: 'collapse-1' }),
+      })
+    );
+
+    expect(message).not.toBeNull();
+    expect(message).not.toHaveProperty('collapseId');
+    expect(message?.content).not.toHaveProperty('collapseId');
   });
 
   it('drops an absent url from a destination instead of emitting an empty one', () => {
@@ -135,45 +190,177 @@ describe('parseInboxMessage', () => {
     expect(message?.defaultDestination).toEqual({ type: 'open_app' });
   });
 
-  it('preserves a null badge as null rather than dropping it', () => {
-    const message = parseInboxMessage(validBridgedMessage({ badge: null }));
+  describe('badge', () => {
+    const badgeOf = (badge: unknown) => {
+      const message = parseInboxMessage(
+        validBridgedMessage({ content: validBridgedPushContent({ badge }) })
+      );
+      return message?.content.type === 'push' ? message.content : undefined;
+    };
 
-    expect(message?.badge).toBeNull();
-    expect(message).toHaveProperty('badge');
+    it('keeps the four fields iOS sends', () => {
+      expect(
+        badgeOf({
+          apsBadge: 3,
+          config: 'set_count',
+          value: 5,
+          notificationCount: 7,
+        })?.badge
+      ).toEqual({
+        apsBadge: 3,
+        config: 'set_count',
+        value: 5,
+        notificationCount: 7,
+      });
+    });
+
+    it('keeps a badge that has only the notification count, the shape Android sends', () => {
+      expect(badgeOf({ notificationCount: 4 })?.badge).toEqual({
+        notificationCount: 4,
+      });
+    });
+
+    it('drops a badge with no usable field', () => {
+      expect(badgeOf({})).not.toHaveProperty('badge');
+      expect(badgeOf({ apsBadge: 'many', config: 7 })).not.toHaveProperty(
+        'badge'
+      );
+    });
+
+    it.each([null, 3, 'many', []])('drops a badge that is %p', (badge) => {
+      expect(badgeOf(badge)).not.toHaveProperty('badge');
+    });
+
+    it('drops a field that is not the right type but keeps the others', () => {
+      expect(badgeOf({ apsBadge: 'many', value: 5 })?.badge).toEqual({
+        value: 5,
+      });
+    });
   });
 
-  it('drops a non-numeric badge', () => {
-    const message = parseInboxMessage(validBridgedMessage({ badge: 'many' }));
+  describe('unknown content', () => {
+    it('keeps the raw type and JSON verbatim', () => {
+      const message = parseInboxMessage(unknownBridgedMessage());
 
-    expect(message).not.toHaveProperty('badge');
+      expect(message).toEqual({
+        id: 'msg-1',
+        type: 'unknown',
+        content: {
+          type: 'unknown',
+          rawType: 'coupon',
+          json: '{"code":"SAVE10"}',
+        },
+        title: 'Your order shipped',
+        body: 'Tracking is available',
+        thumbnailUrl: 'https://cdn.example.com/img.png',
+        defaultDestination: { type: 'deep_link', url: 'myapp://orders/1' },
+        sentAt: 1_700_000_000_000,
+        delivery: 'captured',
+        state: { isRead: false, isArchived: false },
+        attribution: { tm: 'tm-1', c: 'AbC123' },
+      });
+      expect(consoleWarnSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps the envelope of an unknown message intact', () => {
+      const message = parseInboxMessage(
+        unknownBridgedMessage({ state: { isRead: true, isArchived: true } })
+      );
+
+      expect(message?.title).toBe('Your order shipped');
+      expect(message?.state).toEqual({ isRead: true, isArchived: true });
+    });
+
+    it('accepts empty JSON text', () => {
+      const message = parseInboxMessage(
+        unknownBridgedMessage({
+          content: { type: 'unknown', rawType: 'coupon', json: '' },
+        })
+      );
+
+      expect(message?.content).toEqual({
+        type: 'unknown',
+        rawType: 'coupon',
+        json: '',
+      });
+    });
+
+    it.each([
+      ['rawType', { type: 'unknown', json: '{}' }],
+      ['rawType', { type: 'unknown', rawType: '', json: '{}' }],
+      ['json', { type: 'unknown', rawType: 'coupon' }],
+      ['json', { type: 'unknown', rawType: 'coupon', json: { code: 'x' } }],
+    ])(
+      'drops a message whose unknown content has a bad %s',
+      (_field, content) => {
+        expect(
+          parseInboxMessage(unknownBridgedMessage({ content }))
+        ).toBeNull();
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('content')
+        );
+      }
+    );
   });
 
-  it('drops a message whose timestamps are non-finite rather than propagating NaN', () => {
+  it('drops a message whose type disagrees with its content', () => {
+    expect(
+      parseInboxMessage(validBridgedMessage({ type: 'unknown' }))
+    ).toBeNull();
+    expect(
+      parseInboxMessage(unknownBridgedMessage({ type: 'push' }))
+    ).toBeNull();
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('content')
+    );
+  });
+
+  it('drops a message with a content type this SDK does not know', () => {
     expect(
       parseInboxMessage(
-        validBridgedMessage({ sentAt: Number.NaN, receivedAt: Infinity })
+        validBridgedMessage({
+          type: 'coupon',
+          content: { type: 'coupon', code: 'x' },
+        })
       )
     ).toBeNull();
   });
 
-  it('names both timestamps when both are missing', () => {
+  it('drops a message whose timestamps are non-finite rather than propagating NaN', () => {
+    expect(
+      parseInboxMessage(validBridgedMessage({ sentAt: Number.NaN }))
+    ).toBeNull();
+    expect(
+      parseInboxMessage(
+        validBridgedMessage({
+          content: validBridgedPushContent({ receivedAt: Infinity }),
+        })
+      )
+    ).toBeNull();
+  });
+
+  it('names every missing envelope field at once', () => {
     parseInboxMessage(
-      validBridgedMessage({ sentAt: undefined, receivedAt: undefined })
+      validBridgedMessage({ sentAt: undefined, delivery: undefined })
     );
 
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/sentAt, receivedAt/)
+      expect.stringMatching(/delivery, sentAt/)
     );
   });
 
   it('keeps an empty action label, which is a legitimate value', () => {
     const message = parseInboxMessage(
       validBridgedMessage({
-        actions: [{ id: 'a', label: '', destination: { type: 'open_app' } }],
+        content: validBridgedPushContent({
+          actions: [{ id: 'a', label: '', destination: { type: 'open_app' } }],
+        }),
       })
     );
 
-    expect(message?.actions[0]?.label).toBe('');
+    expect(
+      message?.content.type === 'push' && message.content.actions[0]?.label
+    ).toBe('');
   });
 
   it('keeps destination types this SDK does not know, so a newer native SDK still works', () => {
@@ -184,12 +371,12 @@ describe('parseInboxMessage', () => {
     expect(message?.defaultDestination).toEqual({ type: 'open_screen' });
   });
 
-  it('keeps sources this SDK does not know', () => {
+  it('keeps deliveries this SDK does not know', () => {
     const message = parseInboxMessage(
-      validBridgedMessage({ source: 'synced' })
+      validBridgedMessage({ delivery: 'synced' })
     );
 
-    expect(message?.source).toBe('synced');
+    expect(message?.delivery).toBe('synced');
   });
 
   describe('dropping malformed data', () => {
@@ -197,16 +384,22 @@ describe('parseInboxMessage', () => {
       ['id', { id: undefined }],
       ['id', { id: '' }],
       ['id', { id: 42 }],
-      ['source', { source: '' }],
-      ['isRead', { isRead: 'false' }],
-      ['isArchived', { isArchived: undefined }],
+      ['delivery', { delivery: '' }],
+      ['state', { state: undefined }],
+      ['state', { state: { isRead: 'false', isArchived: false } }],
+      ['state', { state: { isRead: false } }],
+      ['state', { state: [] }],
       ['sentAt', { sentAt: undefined }],
       ['sentAt', { sentAt: null }],
       ['sentAt', { sentAt: '1700000000000' }],
       ['sentAt', { sentAt: Number.NaN }],
-      ['receivedAt', { receivedAt: undefined }],
-      ['receivedAt', { receivedAt: null }],
-      ['receivedAt', { receivedAt: Infinity }],
+      ['content', { content: undefined }],
+      ['content', { content: validBridgedPushContent({ receivedAt: null }) }],
+      [
+        'content',
+        { content: validBridgedPushContent({ receivedAt: undefined }) },
+      ],
+      ['content', { type: undefined }],
       ['defaultDestination', { defaultDestination: undefined }],
       ['defaultDestination', { defaultDestination: { type: '' } }],
     ])('returns null when %s is invalid', (field, overrides) => {
@@ -226,51 +419,77 @@ describe('parseInboxMessage', () => {
   });
 
   describe('degrading gracefully where the data is still usable', () => {
-    it('falls back to empty custom data and warns', () => {
+    const contentOf = (overrides: Record<string, unknown>) => {
       const message = parseInboxMessage(
-        validBridgedMessage({ customData: 'nope' })
+        validBridgedMessage({ content: validBridgedPushContent(overrides) })
       );
+      return message?.content.type === 'push' ? message.content : undefined;
+    };
 
-      expect(message?.customData).toEqual({});
+    it('falls back to empty custom data and warns', () => {
+      expect(contentOf({ customData: 'nope' })?.customData).toEqual({});
       expect(consoleWarnSpy).toHaveBeenCalledWith(
         expect.stringContaining('custom data')
       );
     });
 
     it('drops non-string custom data values individually', () => {
-      const message = parseInboxMessage(
-        validBridgedMessage({ customData: { keep: 'yes', drop: 7 } })
-      );
-
-      expect(message?.customData).toEqual({ keep: 'yes' });
+      expect(
+        contentOf({ customData: { keep: 'yes', drop: 7 } })?.customData
+      ).toEqual({ keep: 'yes' });
       expect(consoleWarnSpy).toHaveBeenCalledWith(
         expect.stringContaining('"drop"')
       );
     });
 
-    it('drops malformed actions individually but keeps the rest', () => {
+    it('falls back to empty attribution and warns', () => {
       const message = parseInboxMessage(
-        validBridgedMessage({
-          actions: [
-            { id: 'a', label: 'Keep', destination: { type: 'open_app' } },
-            { id: '', label: 'No id', destination: { type: 'open_app' } },
-            { id: 'c', label: 'No destination' },
-            'not-an-action',
-            { id: 'e', label: 'Also keep', destination: { type: 'open_app' } },
-          ],
-        })
+        validBridgedMessage({ attribution: 'nope' })
       );
 
-      expect(message?.actions.map((action) => action.id)).toEqual(['a', 'e']);
+      expect(message?.attribution).toEqual({});
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('attribution')
+      );
+    });
+
+    it('drops non-string attribution values individually', () => {
+      const message = parseInboxMessage(
+        validBridgedMessage({ attribution: { keep: '1', drop: 1 } })
+      );
+
+      expect(message?.attribution).toEqual({ keep: '1' });
+    });
+
+    it('drops malformed actions individually but keeps the rest', () => {
+      const content = contentOf({
+        actions: [
+          { id: 'a', label: 'Keep', destination: { type: 'open_app' } },
+          { id: '', label: 'No id', destination: { type: 'open_app' } },
+          { id: 'c', label: 'No destination' },
+          'not-an-action',
+          { id: 'e', label: 'Also keep', destination: { type: 'open_app' } },
+        ],
+      });
+
+      expect(content?.actions.map((action) => action.id)).toEqual(['a', 'e']);
       expect(consoleWarnSpy).toHaveBeenCalledTimes(3);
     });
 
     it('falls back to no actions when the array itself is malformed', () => {
-      const message = parseInboxMessage(
-        validBridgedMessage({ actions: 'nope' })
-      );
+      expect(contentOf({ actions: 'nope' })?.actions).toEqual([]);
+    });
 
-      expect(message?.actions).toEqual([]);
+    it('drops media with no usable url', () => {
+      expect(contentOf({ media: { type: 'image/png' } })).not.toHaveProperty(
+        'media'
+      );
+    });
+
+    it('keeps media with no type', () => {
+      expect(
+        contentOf({ media: { url: 'https://cdn.example.com/a.mp4' } })?.media
+      ).toEqual({ url: 'https://cdn.example.com/a.mp4' });
     });
   });
 });
@@ -328,11 +547,11 @@ describe('parseInboxPage', () => {
     expect(page.nextCursor).toBe('cursor-2');
   });
 
-  it('skips a message that arrives without its timestamps and keeps paging', () => {
+  it('skips a message that arrives without its send time and keeps paging', () => {
     const page = parseInboxPage({
       messages: [
         validBridgedMessage({ id: 'good' }),
-        validBridgedMessage({ id: 'no-times', sentAt: null, receivedAt: null }),
+        validBridgedMessage({ id: 'no-times', sentAt: null }),
       ],
       nextCursor: 'cursor-2',
     });

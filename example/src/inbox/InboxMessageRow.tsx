@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import type {
+  InboxBadge,
   InboxMessage,
   InboxMessageStateChange,
 } from 'klaviyo-react-native-sdk';
@@ -35,13 +36,19 @@ function formatTime(ms: number | undefined): string | null {
 export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
   const [showDetails, setShowDetails] = useState(false);
 
-  const rowStyle = message.isArchived
+  const { isRead, isArchived } = message.state;
+  const rowStyle = isArchived
     ? styles.inboxMessageRowArchived
-    : message.isRead
+    : isRead
       ? styles.inboxMessageRowRead
       : styles.inboxMessageRowUnread;
 
-  const received = formatTime(message.receivedAt);
+  // When this device captured it, which only a push records; every message has a send time.
+  const received = formatTime(
+    message.content.type === 'push'
+      ? message.content.receivedAt
+      : message.sentAt
+  );
 
   return (
     <View
@@ -50,15 +57,12 @@ export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
     >
       <View style={styles.inboxMessageTitleRow}>
         <View
-          style={[
-            styles.inboxUnreadDot,
-            message.isRead && styles.inboxUnreadDotHidden,
-          ]}
+          style={[styles.inboxUnreadDot, isRead && styles.inboxUnreadDotHidden]}
         />
         <Text
           style={[
             styles.inboxMessageTitle,
-            !message.isRead && styles.inboxMessageTitleUnread,
+            !isRead && styles.inboxMessageTitleUnread,
           ]}
           numberOfLines={1}
         >
@@ -77,31 +81,26 @@ export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
       <View style={styles.inboxMessageActions}>
         <TouchableOpacity
           style={styles.inboxStateButton}
-          onPress={() =>
-            onSetState(message.id, message.isRead ? 'unread' : 'read')
-          }
+          onPress={() => onSetState(message.id, isRead ? 'unread' : 'read')}
           testID={InboxTestIDs.readToggle(message.id)}
           accessibilityRole="button"
-          accessibilityLabel={message.isRead ? 'Mark unread' : 'Mark read'}
+          accessibilityLabel={isRead ? 'Mark unread' : 'Mark read'}
         >
           <Text style={styles.inboxStateButtonText}>
-            {message.isRead ? 'Mark unread' : 'Mark read'}
+            {isRead ? 'Mark unread' : 'Mark read'}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.inboxStateButton}
           onPress={() =>
-            onSetState(
-              message.id,
-              message.isArchived ? 'unarchived' : 'archived'
-            )
+            onSetState(message.id, isArchived ? 'unarchived' : 'archived')
           }
           testID={InboxTestIDs.archiveToggle(message.id)}
           accessibilityRole="button"
-          accessibilityLabel={message.isArchived ? 'Unarchive' : 'Archive'}
+          accessibilityLabel={isArchived ? 'Unarchive' : 'Archive'}
         >
           <Text style={styles.inboxStateButtonText}>
-            {message.isArchived ? 'Unarchive' : 'Archive'}
+            {isArchived ? 'Unarchive' : 'Archive'}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -122,6 +121,13 @@ export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
   );
 }
 
+/** The badge fields the push set, as `field=value` pairs. */
+function describeBadge(badge: InboxBadge | undefined): string | undefined {
+  if (badge === undefined) return undefined;
+  const parts = Object.entries(badge).map(([key, value]) => `${key}=${value}`);
+  return parts.length > 0 ? parts.join(', ') : undefined;
+}
+
 /** The raw SDK values, kept for validation and out of the way until asked for. */
 function InboxMessageDetails({ message }: { message: InboxMessage }) {
   const rows = useMemo(() => {
@@ -133,38 +139,49 @@ function InboxMessageDetails({ message }: { message: InboxMessage }) {
     };
 
     add('id', message.id);
-    add('source', message.source);
+    add('type', message.type);
+    add('delivery', message.delivery);
     add('sentAt', formatTime(message.sentAt) ?? undefined);
-    add('receivedAt', formatTime(message.receivedAt) ?? undefined);
+    add('thumbnailUrl', message.thumbnailUrl);
     add(
       'defaultDestination',
       message.defaultDestination.url
         ? `${message.defaultDestination.type}: ${message.defaultDestination.url}`
         : message.defaultDestination.type
     );
-    add(
-      'media',
-      message.mediaUrl
-        ? `${message.mediaUrl}${message.mediaType ? ` (${message.mediaType})` : ''}`
-        : undefined
-    );
-    add('collapseId', message.collapseId);
-    add(
-      'badge',
-      message.badge === null ? undefined : message.badge?.toString()
-    );
-    message.actions.forEach((action, index) => {
-      const destination = action.destination.url
-        ? `${action.destination.type}: ${action.destination.url}`
-        : action.destination.type;
+
+    const { content } = message;
+    if (content.type === 'unknown') {
+      add('rawType', content.rawType);
+      add('json', content.json);
+    } else {
+      add('receivedAt', formatTime(content.receivedAt) ?? undefined);
+      add('content.title', content.title);
+      add('content.body', content.body);
       add(
-        `action ${index + 1} (${action.id})`,
-        `${action.label}: ${destination}`
+        'media',
+        content.media
+          ? `${content.media.url}${content.media.type ? ` (${content.media.type})` : ''}`
+          : undefined
       );
-    });
-    Object.entries(message.customData)
+      add('badge', describeBadge(content.badge));
+      content.actions.forEach((action, index) => {
+        const destination = action.destination.url
+          ? `${action.destination.type}: ${action.destination.url}`
+          : action.destination.type;
+        add(
+          `action ${index + 1} (${action.id})`,
+          `${action.label}: ${destination}`
+        );
+      });
+      Object.entries(content.customData)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .forEach(([key, value]) => add(`customData.${key}`, value));
+    }
+
+    Object.entries(message.attribution)
       .sort(([a], [b]) => a.localeCompare(b))
-      .forEach(([key, value]) => add(`customData.${key}`, value));
+      .forEach(([key, value]) => add(`attribution.${key}`, value));
 
     return entries;
   }, [message]);
