@@ -7,13 +7,17 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableMap
 import com.klaviyo.core.Registry
+import com.klaviyo.inbox.InboxAction
 import com.klaviyo.inbox.InboxArchiveFilter
 import com.klaviyo.inbox.InboxChangeListener
+import com.klaviyo.inbox.InboxContent
 import com.klaviyo.inbox.InboxCursor
 import com.klaviyo.inbox.InboxDestination
 import com.klaviyo.inbox.InboxException
 import com.klaviyo.inbox.InboxFilter
+import com.klaviyo.inbox.InboxMedia
 import com.klaviyo.inbox.InboxMessage
+import com.klaviyo.inbox.InboxMessageType
 import com.klaviyo.inbox.InboxPage
 import com.klaviyo.inbox.InboxQuery
 import com.klaviyo.inbox.InboxReadFilter
@@ -21,6 +25,7 @@ import com.klaviyo.inbox.InboxResult
 import com.klaviyo.inbox.InboxStateChange
 import com.klaviyo.inbox.KlaviyoInbox
 import com.klaviyo.inbox.MobileInboxProvider
+import com.klaviyo.inbox.PushContent
 import java.io.Serializable
 
 /**
@@ -317,43 +322,85 @@ internal class InboxBridgeImpl : InboxBridge {
       nextCursor?.let { putString("nextCursor", it.token) }
     }
 
-  /** Converts a message to the bridge's wire format, with timestamps as epoch milliseconds. */
-  private fun InboxMessage.toWritableMap(): WritableMap {
-    val actionsArray = Arguments.createArray()
-    actions.forEach { action ->
-      actionsArray.pushMap(
+  /**
+   * Converts a message to the bridge's wire format, the same shape the iOS bridge sends: an envelope
+   * plus typed `content`, with timestamps as epoch milliseconds.
+   */
+  private fun InboxMessage.toWritableMap(): WritableMap =
+    Arguments.createMap().apply {
+      putString("id", id)
+      putString("type", type.wireName())
+      putMap("content", content.toWritableMap())
+      putMap("defaultDestination", defaultDestination.toWritableMap())
+      putDouble("sentAt", sentAt.toDouble())
+      putString("delivery", delivery.rawValue)
+      putMap(
+        "state",
         Arguments.createMap().apply {
-          putString("id", action.id)
-          putString("label", action.label)
-          putMap("destination", action.destination.toWritableMap())
+          putBoolean("isRead", state.isRead)
+          putBoolean("isArchived", state.isArchived)
         },
       )
-    }
-
-    return Arguments.createMap().apply {
-      putString("id", id)
+      putMap("attribution", attribution.toWritableMap())
       title?.let { putString("title", it) }
       body?.let { putString("body", it) }
-      putMap("defaultDestination", defaultDestination.toWritableMap())
-      mediaUrl?.let { putString("mediaUrl", it) }
-      mediaType?.let { putString("mediaType", it) }
-      putMap(
-        "customData",
-        Arguments.createMap().apply {
-          customData.forEach { (key, value) -> putString(key, value) }
-        },
-      )
-      putArray("actions", actionsArray)
-      putDouble("sentAt", sentAt.toDouble())
-      putDouble("receivedAt", receivedAt.toDouble())
-      collapseId?.let { putString("collapseId", it) }
-      // Android has no per-message app-icon badge, so this is always null.
-      putNull("badge")
-      putBoolean("isRead", isRead)
-      putBoolean("isArchived", isArchived)
-      putString("source", source.rawValue)
+      thumbnailUrl?.let { putString("thumbnailUrl", it) }
     }
-  }
+
+  /** The name a message type crosses the bridge as. No `else`, so a new type fails to compile until mapped. */
+  private fun InboxMessageType.wireName(): String =
+    when (this) {
+      InboxMessageType.PUSH -> "push"
+      InboxMessageType.UNKNOWN -> "unknown"
+    }
+
+  /** Converts content to the wire format. No `else`, so a new kind of content fails to compile until mapped. */
+  private fun InboxContent.toWritableMap(): WritableMap =
+    when (this) {
+      is InboxContent.Push -> content.toWritableMap()
+      is InboxContent.Unknown ->
+        Arguments.createMap().apply {
+          putString("type", "unknown")
+          putString("rawType", rawType)
+          putString("json", json)
+        }
+    }
+
+  private fun PushContent.toWritableMap(): WritableMap =
+    Arguments.createMap().apply {
+      putString("type", "push")
+      val actionsArray = Arguments.createArray()
+      actions.forEach { actionsArray.pushMap(it.toWritableMap()) }
+      putArray("actions", actionsArray)
+      putMap("customData", customData.toWritableMap())
+      putDouble("receivedAt", receivedAt.toDouble())
+      title?.let { putString("title", it) }
+      body?.let { putString("body", it) }
+      media?.let { putMap("media", it.toWritableMap()) }
+      // Android reports one badge count. It goes in the shared badge's `notificationCount` slot, and the
+      // iOS-only fields are left out, as the iOS bridge leaves out what the push did not set.
+      badge?.let {
+        putMap("badge", Arguments.createMap().apply { putInt("notificationCount", it) })
+      }
+    }
+
+  private fun InboxAction.toWritableMap(): WritableMap =
+    Arguments.createMap().apply {
+      putString("id", id)
+      putString("label", label)
+      putMap("destination", destination.toWritableMap())
+    }
+
+  private fun InboxMedia.toWritableMap(): WritableMap =
+    Arguments.createMap().apply {
+      putString("url", url)
+      type?.let { putString("type", it) }
+    }
+
+  private fun Map<String, String>.toWritableMap(): WritableMap =
+    Arguments.createMap().apply {
+      forEach { (key, value) -> putString(key, value) }
+    }
 
   /** Converts a destination to the bridge's wire format, its type as the raw string. */
   private fun InboxDestination.toWritableMap(): WritableMap =
