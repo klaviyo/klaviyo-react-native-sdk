@@ -60,6 +60,7 @@ PODS:
   - hermes-engine/Pre-built (250829098.0.17)
   - klaviyo-react-native-sdk (2.9.0):
     - KlaviyoForms (= 5.8.0)
+    - KlaviyoInbox (= 5.8.0)
     - KlaviyoLocation (= 5.8.0)
     - KlaviyoSwift (= 5.8.0)
     - React-Core
@@ -69,6 +70,13 @@ PODS:
     - KlaviyoCore (~> 5.8.0)
     - KlaviyoFoundation (~> 5.8.0)
   - KlaviyoFoundation (5.8.0)
+  - KlaviyoInbox (5.8.0):
+    - KlaviyoCore (~> 5.8.0)
+    - KlaviyoInboxCore (~> 5.8.0)
+  - KlaviyoInboxCore (5.8.0):
+    - KlaviyoFoundation (~> 5.8.0)
+  - KlaviyoInboxExtension (5.8.0):
+    - KlaviyoInboxCore (~> 5.8.0)
   - KlaviyoLocation (5.8.0):
     - KlaviyoSwift (~> 5.8.0)
   - KlaviyoSwift (5.8.0):
@@ -1996,6 +2004,7 @@ DEPENDENCIES:
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - klaviyo-react-native-sdk (from `../..`)
+  - KlaviyoInboxExtension (= 5.8.0)
   - KlaviyoSwiftExtension (= 5.8.0)
   - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
   - RCTRequired (from `../node_modules/react-native/Libraries/Required`)
@@ -2082,6 +2091,9 @@ SPEC REPOS:
     - KlaviyoCore
     - KlaviyoForms
     - KlaviyoFoundation
+    - KlaviyoInbox
+    - KlaviyoInboxCore
+    - KlaviyoInboxExtension
     - KlaviyoLocation
     - KlaviyoSwift
     - KlaviyoSwiftExtension
@@ -2275,10 +2287,13 @@ SPEC CHECKSUMS:
   GoogleDataTransport: aae35b7ea0c09004c3797d53c8c41f66f219d6a7
   GoogleUtilities: 00c88b9a86066ef77f0da2fab05f65d7768ed8e1
   hermes-engine: 63c5db7d529c36335fada6582fd293ae2a105d77
-  klaviyo-react-native-sdk: 4207a216ad029883c3f22a81662a71878345dc4d
+  klaviyo-react-native-sdk: ce9f8b3343f9ee3d862f9a5908b9e0ec5177fdb0
   KlaviyoCore: a9d50dbb3963f93cfe7a610d354dbb9b32dbcea1
   KlaviyoForms: e710b6eb396556e79b2f1a6885c31573761e3a54
   KlaviyoFoundation: 5cb03cf9856ec0c2dbe1cc81b8a8fdbe080f283d
+  KlaviyoInbox: e3a07df4c81c9bf3226aa3b805bb12b5b24d2ad9
+  KlaviyoInboxCore: 46764f22c8e458d9794197439c7c0e6d8f0ea3f8
+  KlaviyoInboxExtension: 286a311a4ffd5b6a2719c8b1bbe5e4bc21a3ed23
   KlaviyoLocation: b56093003e76e051c37bb54a30efb41d556c1e22
   KlaviyoSwift: 6f4042e819f1d1498c516e6bec49ad14a8b9f7fc
   KlaviyoSwiftExtension: 5046c38ec57862b54252d4f97f075a76e48c35cd
@@ -2363,6 +2378,6 @@ SPEC CHECKSUMS:
   RNScreens: d0b84395f70841b48de7af26e45704ed4a24c62e
   Yoga: 9690ea6ce9c77aee633f4815cc42202c701edbd8
 
-PODFILE CHECKSUM: fbaa3657397012d5afe4fcd43fbb49c5246e9a7d
+PODFILE CHECKSUM: e23d31b367d04e87e590731804ea09292ceecde5
 
 COCOAPODS: 1.16.2

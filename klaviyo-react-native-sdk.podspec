@@ -34,10 +34,11 @@ Pod::Spec.new do |s|
   # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only, set by ./configure-sdk.sh).
   klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
 
-  # Optional location and forms; included by default, set to 'false' to exclude
+  # Optional location and forms; included by default, set to 'false' to exclude. Inbox is opt-in: 'true' to include.
   products = ["KlaviyoSwift"]
   products << "KlaviyoLocation" if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
   products << "KlaviyoForms" if ENV['KLAVIYO_INCLUDE_FORMS'] != 'false'
+  products << "KlaviyoInbox" if ENV['KLAVIYO_INCLUDE_INBOX'] == 'true'
 
   if ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
     unless respond_to?(:spm_dependency, true)
@@ -70,8 +71,8 @@ Pod::Spec.new do |s|
     s.dependency "KlaviyoSwift", klaviyo_swift_version
     s.dependency "KlaviyoLocation", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_LOCATION'] != 'false'
     s.dependency "KlaviyoForms", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_FORMS'] != 'false'
+    s.dependency "KlaviyoInbox", klaviyo_swift_version if ENV['KLAVIYO_INCLUDE_INBOX'] == 'true'
   end
-
   s.default_subspecs = :none
 
 end
