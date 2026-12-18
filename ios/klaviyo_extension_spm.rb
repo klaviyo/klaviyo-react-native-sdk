@@ -1,4 +1,6 @@
-# Links the KlaviyoSwiftExtension Swift package product into a notification service extension target.
+# Links the KlaviyoSwiftExtension Swift package product into a notification service extension target, and with
+# Mobile Inbox on (KLAVIYO_INCLUDE_INBOX = 'true') the KlaviyoInboxExtension product too, which is what captures a
+# push for the inbox. Without it, Inbox captures nothing on this path and the extension still builds.
 #
 # The SDK podspec links the native SDK into the app through spm_dependency. A notification service
 # extension has no Klaviyo pod to attach that to, so call this from the Podfile's post_install:
@@ -8,10 +10,11 @@
 #     klaviyo_link_extension_spm(installer, 'MyNotificationServiceExtension')
 #   end
 #
-# Call it unconditionally. It follows the same switch as the podspec: with KLAVIYO_NATIVE_VIA_SPM set to 'true' it
-# links the package, and otherwise it removes the link it added earlier. The link lives in your .xcodeproj, so it
-# stays there after you turn the opt-in off, and with the extension's CocoaPods pod back the extension would link
-# the native SDK twice. Running this on every `pod install` takes it out.
+# Call it unconditionally. It follows the same switches as the podspec: with KLAVIYO_NATIVE_VIA_SPM set to 'true' it
+# links the package, and otherwise it removes the link it added earlier. The Inbox product follows
+# KLAVIYO_INCLUDE_INBOX the same way, so turning Inbox off removes only that link. The links live in your
+# .xcodeproj, so they stay there after you turn the opt-in off, and with the extension's CocoaPods pod back the
+# extension would link the native SDK twice. Running this on every `pod install` takes them out.
 #
 # The three klaviyo_swift_* lines are edited by ./configure-sdk.sh and checked by
 # .github/scripts/check-native-pins.sh; keep them in step with klaviyo-react-native-sdk.podspec.
@@ -27,6 +30,21 @@
 # version, and it is never lowered: a newer requirement is left alone with a warning, and every
 # change is logged.
 def klaviyo_link_extension_spm(installer, extension_target_name, product: "KlaviyoSwiftExtension")
+  spm = ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
+  inbox = ENV['KLAVIYO_INCLUDE_INBOX'] == 'true'
+  not_spm = "KLAVIYO_NATIVE_VIA_SPM is not 'true'. The extension uses its CocoaPods pod."
+
+  klaviyo_sync_extension_product(installer, extension_target_name, product, link: spm, unlink_reason: not_spm)
+  klaviyo_sync_extension_product(
+    installer, extension_target_name, "KlaviyoInboxExtension",
+    link: spm && inbox,
+    unlink_reason: spm ? "KLAVIYO_INCLUDE_INBOX is not 'true'. Mobile Inbox is off." : not_spm
+  )
+end
+
+# Links one Swift package product into the extension target when `link` is true, and removes this product's link
+# otherwise. Each product is handled on its own, so linking or removing one never touches the other.
+def klaviyo_sync_extension_product(installer, extension_target_name, product, link:, unlink_reason:)
   klaviyo_swift_version = "5.8.0"
   klaviyo_swift_requirement = { kind: "exactVersion", version: klaviyo_swift_version }
   # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only).
@@ -38,8 +56,8 @@ def klaviyo_link_extension_spm(installer, extension_target_name, product: "Klavi
   end
   raise "klaviyo_link_extension_spm: no target named #{extension_target_name} in the app's Xcode project" unless target
 
-  unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
-    klaviyo_unlink_extension_spm(project, target, extension_target_name, product)
+  unless link
+    klaviyo_unlink_extension_spm(project, target, extension_target_name, product, unlink_reason)
     return
   end
 
@@ -106,7 +124,7 @@ end
 
 # Removes this product's package link from the extension target, and the package reference behind it when no
 # target still uses it. Only the link made for this product is touched, never other packages in the project.
-def klaviyo_unlink_extension_spm(project, target, extension_target_name, product)
+def klaviyo_unlink_extension_spm(project, target, extension_target_name, product, reason = "KLAVIYO_NATIVE_VIA_SPM is not 'true'. The extension uses its CocoaPods pod.")
   dep_class = Xcodeproj::Project::Object::XCSwiftPackageProductDependency
   earlier = target.package_product_dependencies.select { |d| d.class == dep_class && d.product_name == product }
   return if earlier.empty?
@@ -122,8 +140,7 @@ def klaviyo_unlink_extension_spm(project, target, extension_target_name, product
   earlier_packages.uniq.reject { |pkg| still_used.include?(pkg) }.each(&:remove_from_project)
 
   project.save
-  Pod::UI.puts "[Klaviyo] Removed the #{product} package link from #{extension_target_name}, because " \
-               "KLAVIYO_NATIVE_VIA_SPM is not 'true'. The extension uses its CocoaPods pod."
+  Pod::UI.puts "[Klaviyo] Removed the #{product} package link from #{extension_target_name}, because #{reason}"
 end
 
 # Sets the requirement on a package reference that already exists, only when it needs to change.
