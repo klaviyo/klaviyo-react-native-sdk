@@ -6,9 +6,10 @@ ENV['KLAVIYO_NATIVE_VIA_SPM'] = 'false'
 source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
 source 'https://cdn.cocoapods.org/'
 
-# Set environment variables to opt in or out of KlaviyoForms and KlaviyoLocation pods
+# Set environment variables to opt in or out of KlaviyoForms, KlaviyoLocation and KlaviyoInbox pods
 ENV['KLAVIYO_INCLUDE_FORMS'] = 'true'
 ENV['KLAVIYO_INCLUDE_LOCATION'] = 'true'
+ENV['KLAVIYO_INCLUDE_INBOX'] = 'true'
 
 # Build React-Core from source rather than using the prebuilt binary.
 #
@@ -117,5 +118,7 @@ target 'KlaviyoReactNativeSdkExampleExtension' do
   # With CocoaPods (the default) the extension uses the plain pod at the SDK's native version. With
   # KLAVIYO_NATIVE_VIA_SPM it gets the package from klaviyo_link_extension_spm instead.
   pod 'KlaviyoSwiftExtension', '5.8.0' unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
+  # Mobile Inbox captures each push in the extension, so it needs this pod too.
+  pod 'KlaviyoInboxExtension', '5.8.0' unless ENV['KLAVIYO_NATIVE_VIA_SPM'] == 'true'
 end
 
