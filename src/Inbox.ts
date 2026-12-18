@@ -416,7 +416,7 @@ export interface KlaviyoInboxApi {
   ): Promise<boolean>;
 
   /**
-   * Report that the user tapped a message, or one of its buttons, as a `Clicked App Inbox Message`
+   * Report that the user tapped a message, or one of its buttons, as a `Clicked Inbox Message`
    * event for the current profile.
    *
    * Call this when the user taps, separately from {@link updateMessageState}: a click never marks a

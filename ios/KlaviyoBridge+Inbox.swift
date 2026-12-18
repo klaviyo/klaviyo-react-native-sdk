@@ -151,7 +151,7 @@ extension KlaviyoBridge {
         #endif
     }
 
-    /// Reports a click on a stored message, or on one of its buttons, as a Clicked App Inbox Message
+    /// Reports a click on a stored message, or on one of its buttons, as a Clicked Inbox Message
     /// event. Resolves `true` when the click was queued, and `false` when the message or button is
     /// not found. A click never changes the message's read or archived state.
     @objc
