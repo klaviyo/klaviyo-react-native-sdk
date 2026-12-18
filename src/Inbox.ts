@@ -84,6 +84,9 @@ export interface InboxMessageState {
  */
 export type InboxMessageType = 'push' | 'unknown';
 
+/** The message types a `types` filter accepts. */
+const INBOX_MESSAGE_TYPES: readonly InboxMessageType[] = ['push', 'unknown'];
+
 /** Media a push carried. The host downloads and caches it; the SDK stores only the URL. */
 export interface InboxMedia {
   /** URL of the media. */
@@ -277,6 +280,12 @@ export interface InboxFilter {
   readonly readFilter: InboxReadFilter;
   /** Whether archived messages, messages that are not archived, or both match. */
   readonly archiveFilter: InboxArchiveFilter;
+
+  /**
+   * The message types that match. Leave it out to match every type, including `'unknown'`. An empty
+   * array matches nothing.
+   */
+  readonly types?: readonly InboxMessageType[];
 }
 
 export const InboxFilter = {
@@ -292,8 +301,14 @@ export const InboxFilter = {
    * @param read Whether read messages, unread messages, or both match
    * @param archive Whether archived messages, messages that are not archived, or both match
    */
-  where(read: InboxReadFilter, archive: InboxArchiveFilter): InboxFilter {
-    return { readFilter: read, archiveFilter: archive };
+  where(
+    read: InboxReadFilter,
+    archive: InboxArchiveFilter,
+    types?: readonly InboxMessageType[]
+  ): InboxFilter {
+    return types === undefined
+      ? { readFilter: read, archiveFilter: archive }
+      : { readFilter: read, archiveFilter: archive, types };
   },
 } as const;
 
@@ -329,6 +344,22 @@ export interface InboxPageOptions {
    * `'active'`, so archived messages are hidden unless a page explicitly asks for them.
    */
   readonly archiveFilter?: InboxArchiveFilter;
+
+  /**
+   * Only return these message types. Leave it out for every type, including `'unknown'`, which an
+   * app that shows only the types it knows should leave out of the list. An empty array matches
+   * nothing.
+   *
+   * A cursor belongs to the filters and types it was issued for: reusing it with different types
+   * rejects with {@link InboxErrorCode.InvalidCursor}.
+   */
+  readonly types?: readonly InboxMessageType[];
+}
+
+/** Options for the calls that act on messages by type: {@link KlaviyoInboxApi.fetchUnreadCount} and {@link KlaviyoInboxApi.clearAll}. */
+export interface InboxTypesOptions {
+  /** Only these message types. Leave it out for every type. An empty array matches nothing. */
+  readonly types?: readonly InboxMessageType[];
 }
 
 /**
@@ -394,9 +425,10 @@ export interface KlaviyoInboxApi {
    * This is the inbox's own unread count. It is unrelated to the app-icon badge the OS shows; use
    * {@link InboxMessage#badge} for what a push asked the badge to become.
    *
+   * @param options Count only these message types. Leave `types` out to count every type
    * @returns The unread, unarchived message count; zero when nothing has been captured yet
    */
-  fetchUnreadCount(): Promise<number>;
+  fetchUnreadCount(options?: InboxTypesOptions): Promise<number>;
 
   /**
    * Put a message into a local state. Read and archived are independent, applying a state the
@@ -513,10 +545,11 @@ export interface KlaviyoInboxApi {
    *
    * {@link subscribe} handlers fire once, and not at all when there was nothing to remove.
    *
+   * @param options Remove only these message types. Leave `types` out to remove every type
    * @returns How many messages were removed. 0 when there were none, and before the SDK is
    *   initialized
    */
-  clearAll(): Promise<number>;
+  clearAll(options?: InboxTypesOptions): Promise<number>;
 
   /**
    * Subscribe to inbox change invalidations.
@@ -674,7 +707,8 @@ export function validateInboxPageOptions(options: unknown): string | null {
     return 'Inbox page options must be an object when provided';
   }
 
-  const { pageSize, readFilter, archiveFilter } = options as InboxPageOptions;
+  const { pageSize, readFilter, archiveFilter, types } =
+    options as InboxPageOptions;
 
   if (
     pageSize !== undefined &&
@@ -702,7 +736,57 @@ export function validateInboxPageOptions(options: unknown): string | null {
     )}`;
   }
 
+  return validateInboxTypes(types, 'Inbox types');
+}
+
+/**
+ * Validates a `types` filter at runtime, returning an error message or `null`. `undefined` means every
+ * type. Like the other optional fields, `null` is not accepted. An empty array is valid, and matches
+ * nothing.
+ */
+function validateInboxTypes(types: unknown, label: string): string | null {
+  if (types === undefined) {
+    return null;
+  }
+
+  if (
+    !Array.isArray(types) ||
+    types.some(
+      (type) =>
+        typeof type !== 'string' ||
+        !(INBOX_MESSAGE_TYPES as readonly string[]).includes(type)
+    )
+  ) {
+    return `${label} must be an array containing only: ${INBOX_MESSAGE_TYPES.join(', ')}`;
+  }
+
   return null;
+}
+
+/** Validates the options of {@link KlaviyoInboxApi.fetchUnreadCount} and {@link KlaviyoInboxApi.clearAll}. */
+export function validateInboxTypesOptions(options: unknown): string | null {
+  if (options === undefined || options === null) {
+    return null;
+  }
+
+  if (typeof options !== 'object' || Array.isArray(options)) {
+    return 'Inbox options must be an object when provided';
+  }
+
+  return validateInboxTypes(
+    (options as InboxTypesOptions).types,
+    'Inbox types'
+  );
+}
+
+/**
+ * What crosses the bridge for a `types` filter: `null` for every type, otherwise the list, with
+ * repeats removed. An empty list stays empty, which matches nothing.
+ */
+export function normalizeInboxTypes(
+  types: readonly InboxMessageType[] | undefined
+): InboxMessageType[] | null {
+  return types === undefined ? null : [...new Set(types)];
 }
 
 /**
@@ -829,7 +913,10 @@ export function validateInboxFilterUpdate(
     return 'Inbox filter is required: use InboxFilter.allMessages or InboxFilter.where(read, archive)';
   }
 
-  const { readFilter, archiveFilter } = filter as Record<string, unknown>;
+  const { readFilter, archiveFilter, types } = filter as Record<
+    string,
+    unknown
+  >;
   if (
     typeof readFilter !== 'string' ||
     !INBOX_READ_FILTERS.includes(readFilter)
@@ -843,7 +930,7 @@ export function validateInboxFilterUpdate(
     return `Inbox filter archiveFilter must be one of: ${INBOX_ARCHIVE_FILTERS.join(', ')}`;
   }
 
-  return null;
+  return validateInboxTypes(types, 'Inbox filter types');
 }
 
 /** Returns a string only when the value is one, so absent and non-string values stay absent. */

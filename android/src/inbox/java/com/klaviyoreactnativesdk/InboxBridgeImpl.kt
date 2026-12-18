@@ -92,12 +92,22 @@ internal class InboxBridgeImpl : InboxBridge {
         }
       }
 
+    // Reject an unrecognized type rather than widen the page to every type.
+    val types =
+      try {
+        options?.typesOrNull(TYPES).toInboxTypes()
+      } catch (e: IllegalArgumentException) {
+        promise.reject(InboxErrorCode.STORAGE_FAILURE, e.message)
+        return
+      }
+
     val query =
       InboxQuery(
         pageSize = pageSize ?: InboxQuery.DEFAULT_PAGE_SIZE,
         cursor = cursorToken?.let(::InboxCursor),
         readFilter = readFilter,
         archiveFilter = archiveFilter,
+        types = types,
       )
 
     KlaviyoInbox.fetchPage(query) { result ->
@@ -108,13 +118,24 @@ internal class InboxBridgeImpl : InboxBridge {
     }
   }
 
-  override fun fetchUnreadCount(promise: Promise) {
+  override fun fetchUnreadCount(
+    types: ReadableArray?,
+    promise: Promise,
+  ) {
     if (!isAvailable()) {
       promise.reject(InboxErrorCode.UNAVAILABLE, "KlaviyoInbox is not linked into this build")
       return
     }
 
-    KlaviyoInbox.fetchUnreadCount { result ->
+    val nativeTypes =
+      try {
+        types.toInboxTypes()
+      } catch (e: IllegalArgumentException) {
+        promise.reject(InboxErrorCode.STORAGE_FAILURE, e.message)
+        return
+      }
+
+    KlaviyoInbox.fetchUnreadCount(nativeTypes) { result ->
       when (result) {
         is InboxResult.Success -> promise.resolve(result.value)
         is InboxResult.Failure -> promise.reject(result.exception.code(), result.exception.message)
@@ -181,6 +202,7 @@ internal class InboxBridgeImpl : InboxBridge {
     state: String,
     readFilter: String,
     archiveFilter: String,
+    types: ReadableArray?,
     promise: Promise,
   ) {
     if (!isAvailable()) {
@@ -214,7 +236,15 @@ internal class InboxBridgeImpl : InboxBridge {
         return
       }
 
-    KlaviyoInbox.updateMessageState(change, InboxFilter.where(read, archive)) { result ->
+    val nativeTypes =
+      try {
+        types.toInboxTypes()
+      } catch (e: IllegalArgumentException) {
+        promise.reject(InboxErrorCode.STORAGE_FAILURE, e.message)
+        return
+      }
+
+    KlaviyoInbox.updateMessageState(change, InboxFilter.where(read, archive, nativeTypes)) { result ->
       when (result) {
         is InboxResult.Success -> promise.resolve(result.value)
         is InboxResult.Failure -> promise.reject(result.exception.code(), result.exception.message)
@@ -266,13 +296,24 @@ internal class InboxBridgeImpl : InboxBridge {
     }
   }
 
-  override fun clearAll(promise: Promise) {
+  override fun clearAll(
+    types: ReadableArray?,
+    promise: Promise,
+  ) {
     if (!isAvailable()) {
       promise.reject(InboxErrorCode.UNAVAILABLE, "KlaviyoInbox is not linked into this build")
       return
     }
 
-    KlaviyoInbox.clearAll { result ->
+    val nativeTypes =
+      try {
+        types.toInboxTypes()
+      } catch (e: IllegalArgumentException) {
+        promise.reject(InboxErrorCode.STORAGE_FAILURE, e.message)
+        return
+      }
+
+    KlaviyoInbox.clearAll(nativeTypes) { result ->
       when (result) {
         is InboxResult.Success -> promise.resolve(result.value)
         is InboxResult.Failure -> promise.reject(result.exception.code(), result.exception.message)
@@ -409,6 +450,36 @@ internal class InboxBridgeImpl : InboxBridge {
       url?.let { putString("url", it) }
     }
 
+  /**
+   * The `types` list in a map, or null when it is absent or null, meaning every type. Anything else
+   * that is not a list is rejected, so a malformed value cannot widen a change to every type.
+   */
+  private fun ReadableMap.typesOrNull(key: String): ReadableArray? {
+    if (!hasKey(key) || isNull(key)) return null
+    require(getType(key) == ReadableType.Array) { "Inbox types must be a list of type names" }
+    return getArray(key)
+  }
+
+  /**
+   * Maps the bridge's list of type names onto the native set: null for every type, and an empty list
+   * for none. An unrecognized name throws instead of being dropped, so a typo cannot widen a bulk
+   * change to messages it was not meant for.
+   */
+  private fun ReadableArray?.toInboxTypes(): Set<InboxMessageType>? {
+    if (this == null) return null
+    val types = LinkedHashSet<InboxMessageType>()
+    for (index in 0 until size()) {
+      val name = if (getType(index) == ReadableType.String) getString(index) else null
+      types +=
+        when (name) {
+          "push" -> InboxMessageType.PUSH
+          "unknown" -> InboxMessageType.UNKNOWN
+          else -> throw IllegalArgumentException("Unrecognized inbox type '${name ?: "(not a string)"}'")
+        }
+    }
+    return types
+  }
+
   /** Maps a state string onto the native [InboxStateChange]. */
   private fun toStateChange(raw: String): InboxStateChange? =
     when (raw) {
@@ -451,5 +522,6 @@ internal class InboxBridgeImpl : InboxBridge {
     const val CURSOR = "cursor"
     const val READ_FILTER = "readFilter"
     const val ARCHIVE_FILTER = "archiveFilter"
+    const val TYPES = "types"
   }
 }
