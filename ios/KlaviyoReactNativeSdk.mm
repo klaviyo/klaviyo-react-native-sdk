@@ -245,9 +245,10 @@ RCT_EXPORT_METHOD(fetchInboxPage: (NSDictionary *)options
                                        }];
 }
 
-RCT_EXPORT_METHOD(fetchInboxUnreadCount: (RCTPromiseResolveBlock)resolve
+RCT_EXPORT_METHOD(fetchInboxUnreadCount: (NSArray<NSString *> *)types
+                  resolver: (RCTPromiseResolveBlock)resolve
                   rejecter: (RCTPromiseRejectBlock)reject) {
-    [KlaviyoBridge fetchInboxUnreadCountWithResolve:^(NSNumber *count) {
+    [KlaviyoBridge fetchInboxUnreadCountWithTypes:types resolve:^(NSNumber *count) {
         resolve(count);
     } reject:^(NSString *code, NSString *message) {
         reject(code, message, nil);
@@ -287,11 +288,13 @@ RCT_EXPORT_METHOD(trackInboxMessageClick: (NSString *)messageId
 RCT_EXPORT_METHOD(updateInboxMessageStates: (NSString *)state
                   readFilter: (NSString *)readFilter
                   archiveFilter: (NSString *)archiveFilter
+                  types: (NSArray<NSString *> *)types
                   resolver: (RCTPromiseResolveBlock)resolve
                   rejecter: (RCTPromiseRejectBlock)reject) {
     [KlaviyoBridge updateInboxMessageStatesWithState:state
                                           readFilter:readFilter
                                        archiveFilter:archiveFilter
+                                               types:types
                                              resolve:^(NSNumber *changedCount) {
                                                  resolve(changedCount);
                                              }
@@ -314,9 +317,10 @@ RCT_EXPORT_METHOD(updateInboxMessageStatesByIds: (NSString *)state
                                                    }];
 }
 
-RCT_EXPORT_METHOD(clearInbox: (RCTPromiseResolveBlock)resolve
+RCT_EXPORT_METHOD(clearInbox: (NSArray<NSString *> *)types
+                  resolver: (RCTPromiseResolveBlock)resolve
                   rejecter: (RCTPromiseRejectBlock)reject) {
-    [KlaviyoBridge clearInboxWithResolve:^(NSNumber *clearedCount) {
+    [KlaviyoBridge clearInboxWithTypes:types resolve:^(NSNumber *clearedCount) {
         resolve(clearedCount);
     } reject:^(NSString *code, NSString *message) {
         reject(code, message, nil);

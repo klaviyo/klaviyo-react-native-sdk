@@ -1760,6 +1760,191 @@ describe('Klaviyo SDK', () => {
       });
     });
 
+    describe('types filter', () => {
+      const invalidTypes = [
+        ['an unknown name', ['sms']],
+        ['a string instead of a list', 'push'],
+        ['null', null],
+        ['a non-string entry', [1]],
+      ] as const;
+
+      describe('InboxFilter.where', () => {
+        it('builds the same filter as before when no types are given', () => {
+          const filter = InboxFilter.where(
+            InboxReadFilter.All,
+            InboxArchiveFilter.Active
+          );
+
+          expect(filter).toEqual({
+            readFilter: 'all',
+            archiveFilter: 'active',
+          });
+          expect(filter).not.toHaveProperty('types');
+        });
+
+        it('carries the types it is given', () => {
+          expect(
+            InboxFilter.where(InboxReadFilter.All, InboxArchiveFilter.Active, [
+              'push',
+            ])
+          ).toEqual({
+            readFilter: 'all',
+            archiveFilter: 'active',
+            types: ['push'],
+          });
+        });
+      });
+
+      describe('fetchPage', () => {
+        it('forwards the types, without repeats', async () => {
+          native().fetchInboxPage.mockResolvedValue({ messages: [] });
+
+          await Klaviyo.fetchPage({ types: ['push', 'push', 'unknown'] });
+
+          expect(native().fetchInboxPage).toHaveBeenCalledWith({
+            types: ['push', 'unknown'],
+          });
+        });
+
+        it('forwards an empty list as an empty list, which matches nothing', async () => {
+          native().fetchInboxPage.mockResolvedValue({ messages: [] });
+
+          await Klaviyo.fetchPage({ types: [] });
+
+          expect(native().fetchInboxPage).toHaveBeenCalledWith({ types: [] });
+        });
+
+        it('sends no types when none are given, which means every type', async () => {
+          native().fetchInboxPage.mockResolvedValue({ messages: [] });
+
+          await Klaviyo.fetchPage({ pageSize: 5 });
+
+          expect(native().fetchInboxPage.mock.calls[0][0]).not.toHaveProperty(
+            'types'
+          );
+        });
+
+        it.each(invalidTypes)(
+          'rejects %s without calling native',
+          async (_name, types) => {
+            await expect(Klaviyo.fetchPage({ types } as never)).rejects.toThrow(
+              TypeError
+            );
+            expect(native().fetchInboxPage).not.toHaveBeenCalled();
+          }
+        );
+      });
+
+      describe('fetchUnreadCount', () => {
+        it('asks native for every type by default', async () => {
+          native().fetchInboxUnreadCount.mockResolvedValue(2);
+
+          await Klaviyo.fetchUnreadCount();
+
+          expect(native().fetchInboxUnreadCount).toHaveBeenCalledWith(null);
+        });
+
+        it('forwards the types', async () => {
+          native().fetchInboxUnreadCount.mockResolvedValue(1);
+
+          await expect(
+            Klaviyo.fetchUnreadCount({ types: ['unknown', 'unknown'] })
+          ).resolves.toBe(1);
+          expect(native().fetchInboxUnreadCount).toHaveBeenCalledWith([
+            'unknown',
+          ]);
+        });
+
+        it('treats null options like no options, for plain-JS callers', async () => {
+          native().fetchInboxUnreadCount.mockResolvedValue(0);
+
+          await Klaviyo.fetchUnreadCount(null as never);
+
+          expect(native().fetchInboxUnreadCount).toHaveBeenCalledWith(null);
+        });
+
+        it.each(invalidTypes)(
+          'rejects %s without calling native',
+          async (_name, types) => {
+            await expect(
+              Klaviyo.fetchUnreadCount({ types } as never)
+            ).rejects.toThrow(TypeError);
+            expect(native().fetchInboxUnreadCount).not.toHaveBeenCalled();
+          }
+        );
+
+        it('rejects options that are not an object', async () => {
+          await expect(Klaviyo.fetchUnreadCount([] as never)).rejects.toThrow(
+            TypeError
+          );
+          expect(native().fetchInboxUnreadCount).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('clearAll', () => {
+        it('forwards the types', async () => {
+          native().clearInbox.mockResolvedValue(2);
+
+          await expect(Klaviyo.clearAll({ types: ['push'] })).resolves.toBe(2);
+          expect(native().clearInbox).toHaveBeenCalledWith(['push']);
+        });
+
+        it('forwards an empty list, which removes nothing', async () => {
+          native().clearInbox.mockResolvedValue(0);
+
+          await Klaviyo.clearAll({ types: [] });
+
+          expect(native().clearInbox).toHaveBeenCalledWith([]);
+        });
+
+        it.each(invalidTypes)(
+          'rejects %s without calling native, so a typo cannot clear everything',
+          async (_name, types) => {
+            await expect(Klaviyo.clearAll({ types } as never)).rejects.toThrow(
+              TypeError
+            );
+            expect(native().clearInbox).not.toHaveBeenCalled();
+          }
+        );
+      });
+
+      describe('updateMessageStates', () => {
+        it("forwards the filter's types", async () => {
+          native().updateInboxMessageStates.mockResolvedValue(1);
+
+          await Klaviyo.updateMessageStates(
+            'read',
+            InboxFilter.where(
+              InboxReadFilter.Unread,
+              InboxArchiveFilter.Active,
+              ['push']
+            )
+          );
+
+          expect(native().updateInboxMessageStates).toHaveBeenCalledWith(
+            'read',
+            'unread',
+            'active',
+            ['push']
+          );
+        });
+
+        it.each(invalidTypes)(
+          'rejects a filter with %s without calling native',
+          async (_name, types) => {
+            await expect(
+              Klaviyo.updateMessageStates('read', {
+                readFilter: InboxReadFilter.All,
+                archiveFilter: InboxArchiveFilter.All,
+                types,
+              } as never)
+            ).rejects.toThrow(TypeError);
+            expect(native().updateInboxMessageStates).not.toHaveBeenCalled();
+          }
+        );
+      });
+    });
+
     describe('fetchUnreadCount', () => {
       it('resolves the native count', async () => {
         native().fetchInboxUnreadCount.mockResolvedValue(4);
@@ -1922,7 +2107,8 @@ describe('Klaviyo SDK', () => {
           expect(native().updateInboxMessageStates).toHaveBeenCalledWith(
             state,
             'unread',
-            'active'
+            'active',
+            null
           );
         }
       );
@@ -1935,7 +2121,8 @@ describe('Klaviyo SDK', () => {
         expect(native().updateInboxMessageStates).toHaveBeenCalledWith(
           'archived',
           'all',
-          'all'
+          'all',
+          null
         );
       });
 
@@ -2052,7 +2239,7 @@ describe('Klaviyo SDK', () => {
         native().clearInbox.mockResolvedValue(5);
 
         await expect(Klaviyo.clearAll()).resolves.toBe(5);
-        expect(native().clearInbox).toHaveBeenCalledWith();
+        expect(native().clearInbox).toHaveBeenCalledWith(null);
       });
 
       it('resolves zero when there was nothing to remove', async () => {

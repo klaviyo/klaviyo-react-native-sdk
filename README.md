@@ -1014,6 +1014,14 @@ const unread = await Klaviyo.fetchUnreadCount();
 
 Reads cover the company the SDK was initialized with, so they return empty results until `Klaviyo.initialize` has run. A failure rejects with an `InboxError` carrying a stable `InboxErrorCode`.
 
+`fetchPage`, `fetchUnreadCount`, `clearAll` and `InboxFilter.where` also take `types`, a list of `'push'` and `'unknown'`. Leave it out to match every type, including `'unknown'` (a message type this SDK version does not know). An empty list matches nothing, and a cursor only works with the types it was issued for.
+
+```typescript
+const pushes = await Klaviyo.fetchPage({ types: ['push'] });
+const unreadPushes = await Klaviyo.fetchUnreadCount({ types: ['push'] });
+await Klaviyo.clearAll({ types: ['unknown'] });
+```
+
 A message has an envelope and typed `content`. Check `content.type` to reach a push's `actions` and `customData`:
 
 ```typescript

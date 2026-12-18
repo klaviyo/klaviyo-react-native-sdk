@@ -758,8 +758,11 @@ class KlaviyoReactNativeSdkModule(
   }
 
   @ReactMethod
-  fun fetchInboxUnreadCount(promise: Promise) {
-    InboxBridgeProvider.bridge?.fetchUnreadCount(promise)
+  fun fetchInboxUnreadCount(
+    types: ReadableArray?,
+    promise: Promise,
+  ) {
+    InboxBridgeProvider.bridge?.fetchUnreadCount(types, promise)
       ?: promise.reject(INBOX_UNAVAILABLE, "KlaviyoInbox is not linked into this build")
   }
 
@@ -789,9 +792,10 @@ class KlaviyoReactNativeSdkModule(
     state: String,
     readFilter: String,
     archiveFilter: String,
+    types: ReadableArray?,
     promise: Promise,
   ) {
-    InboxBridgeProvider.bridge?.updateMessageStates(state, readFilter, archiveFilter, promise)
+    InboxBridgeProvider.bridge?.updateMessageStates(state, readFilter, archiveFilter, types, promise)
       ?: promise.reject(INBOX_UNAVAILABLE, "KlaviyoInbox is not linked into this build")
   }
 
@@ -806,8 +810,11 @@ class KlaviyoReactNativeSdkModule(
   }
 
   @ReactMethod
-  fun clearInbox(promise: Promise) {
-    InboxBridgeProvider.bridge?.clearAll(promise)
+  fun clearInbox(
+    types: ReadableArray?,
+    promise: Promise,
+  ) {
+    InboxBridgeProvider.bridge?.clearAll(types, promise)
       ?: promise.reject(INBOX_UNAVAILABLE, "KlaviyoInbox is not linked into this build")
   }
 
