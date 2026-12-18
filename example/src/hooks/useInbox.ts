@@ -4,7 +4,7 @@ import {
   Klaviyo,
   InboxError,
   InboxErrorCode,
-  type InboxMessageState,
+  type InboxMessageStateChange,
   type InboxPage,
   type InboxPageOptions,
 } from 'klaviyo-react-native-sdk';
@@ -247,7 +247,7 @@ export function useInbox() {
   }, []);
 
   const updateMessageState = useCallback(
-    async (messageId: string, next: InboxMessageState) => {
+    async (messageId: string, next: InboxMessageStateChange) => {
       try {
         const exists = await Klaviyo.updateMessageState(messageId, next);
         setState((prev) => ({

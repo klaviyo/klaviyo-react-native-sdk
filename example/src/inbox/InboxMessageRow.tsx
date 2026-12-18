@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import type { InboxMessage, InboxMessageState } from 'klaviyo-react-native-sdk';
+import type {
+  InboxMessage,
+  InboxMessageStateChange,
+} from 'klaviyo-react-native-sdk';
 
 import { styles } from '../Styles';
 import { InboxTestIDs } from './testIDs';
 
 interface InboxMessageRowProps {
   message: InboxMessage;
-  onSetState: (messageId: string, state: InboxMessageState) => void;
+  onSetState: (messageId: string, state: InboxMessageStateChange) => void;
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
