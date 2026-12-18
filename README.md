@@ -1014,9 +1014,19 @@ const unread = await Klaviyo.fetchUnreadCount();
 
 Reads cover the company the SDK was initialized with, so they return empty results until `Klaviyo.initialize` has run. A failure rejects with an `InboxError` carrying a stable `InboxErrorCode`.
 
+A message has an envelope and typed `content`. Check `content.type` to reach a push's `actions` and `customData`:
+
+```typescript
+if (message.content.type === 'push') {
+  const { actions, customData } = message.content;
+}
+```
+
+A push's `badge` is what the push set for the app icon, not the inbox's unread count: use `Klaviyo.fetchUnreadCount()` for that.
+
 ### Updating Message State
 
-Read and archived state are independent, and are stored on the device only. Use `updateMessageState` for one message, `updateMessageStatesByIds` for a list, or `updateMessageStates` with an `InboxFilter` to change many at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
+Read and archived state are independent, and are stored on the device only. A message's current state is `message.state`; the change you ask for is an `InboxMessageStateChange`: `'read'`, `'unread'`, `'archived'` or `'unarchived'`. Use `updateMessageState` for one message, `updateMessageStatesByIds` for a list, or `updateMessageStates` with an `InboxFilter` to change many at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
 
 ```typescript
 import {
@@ -1059,7 +1069,7 @@ unsubscribe();
 
 ### Tracking Clicks
 
-When the user taps a message, or one of the buttons your UI shows for it (built from `message.actions`), call `Klaviyo.trackMessageClick`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also update message state where it fits your UI.
+When the user taps a message, or one of the buttons your UI shows for it (built from the `actions` of a push's content, `message.content.actions`), call `Klaviyo.trackMessageClick`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also update message state where it fits your UI.
 
 ```typescript
 // The user tapped the message
