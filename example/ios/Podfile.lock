@@ -2301,28 +2301,28 @@ EXTERNAL SOURCES:
 
 CHECKOUT OPTIONS:
   KlaviyoCore:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoForms:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoFoundation:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoInbox:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoInboxCore:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoInboxExtension:
     :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoLocation:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwift:
-    :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c
+    :commit: 15e5b6eed7754a6e0a232057893b3919ce46bb34
     :git: https://github.com/klaviyo/klaviyo-swift-sdk.git
   KlaviyoSwiftExtension:
     :commit: 3f601beb169c228beaf2fc16ffb7b4dc95b5ca4c

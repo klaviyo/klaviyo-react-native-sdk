@@ -26,7 +26,7 @@ import {
   type InboxFilter,
   type InboxPage,
   type InboxPageOptions,
-  type InboxMessageState,
+  type InboxMessageStateChange,
   INBOX_CHANGED_EVENT,
   InboxError,
   InboxErrorCode,
@@ -404,7 +404,7 @@ export const Klaviyo: KlaviyoInterface = {
   },
   async updateMessageState(
     messageId: string,
-    state: InboxMessageState
+    state: InboxMessageStateChange
   ): Promise<boolean> {
     if (!isInboxAvailable()) {
       throw new InboxError(
@@ -454,7 +454,7 @@ export const Klaviyo: KlaviyoInterface = {
     }
   },
   async updateMessageStates(
-    state: InboxMessageState,
+    state: InboxMessageStateChange,
     filter: InboxFilter
   ): Promise<number> {
     if (!isInboxAvailable()) {
@@ -480,7 +480,7 @@ export const Klaviyo: KlaviyoInterface = {
     }
   },
   async updateMessageStatesByIds(
-    state: InboxMessageState,
+    state: InboxMessageStateChange,
     messageIds: readonly string[]
   ): Promise<number> {
     if (!isInboxAvailable()) {
@@ -608,12 +608,19 @@ export {
 } from './Inbox';
 export type {
   InboxAction,
+  InboxBadge,
   InboxChangeHandler,
   InboxClickOptions,
+  InboxContent,
   InboxDestination,
+  InboxMedia,
   InboxMessage,
   InboxMessageState,
+  InboxMessageStateChange,
+  InboxMessageType,
   InboxPage,
   InboxPageOptions,
+  InboxPushContent,
+  InboxUnknownContent,
   KlaviyoInboxApi,
 } from './Inbox';
