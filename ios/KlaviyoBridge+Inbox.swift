@@ -132,7 +132,7 @@ extension KlaviyoBridge {
     ) {
         #if canImport(KlaviyoInbox)
         // Reject an unrecognized state rather than applying something else.
-        guard let messageState = inboxMessageState(from: state) else {
+        guard let messageState = inboxMessageStateChange(from: state) else {
             reject(InboxErrorCode.storageFailure, "Unrecognized inbox message state '\(state)'")
             return
         }
@@ -195,7 +195,7 @@ extension KlaviyoBridge {
     ) {
         #if canImport(KlaviyoInbox)
         // Reject an unrecognized value rather than apply a bulk change to the wrong messages.
-        guard let messageState = inboxMessageState(from: state) else {
+        guard let messageState = inboxMessageStateChange(from: state) else {
             reject(InboxErrorCode.storageFailure, "Unrecognized inbox message state '\(state)'")
             return
         }
@@ -236,7 +236,7 @@ extension KlaviyoBridge {
     ) {
         #if canImport(KlaviyoInbox)
         // Reject an unrecognized state rather than apply something else to the listed messages.
-        guard let messageState = inboxMessageState(from: state) else {
+        guard let messageState = inboxMessageStateChange(from: state) else {
             reject(InboxErrorCode.storageFailure, "Unrecognized inbox message state '\(state)'")
             return
         }
@@ -314,8 +314,8 @@ extension KlaviyoBridge {
     }
 
     #if canImport(KlaviyoInbox)
-    /// Maps a state string onto the native `InboxMessageState`.
-    private static func inboxMessageState(from rawValue: String) -> InboxMessageState? {
+    /// Maps a state-change string onto the native `InboxMessageStateChange`.
+    private static func inboxMessageStateChange(from rawValue: String) -> InboxMessageStateChange? {
         switch rawValue {
         case "read": return .read
         case "unread": return .unread
@@ -372,30 +372,77 @@ extension KlaviyoBridge {
     private static func inboxMessagePayload(_ message: InboxMessage) -> [String: Any] {
         var payload: [String: Any] = [
             "id": message.id,
+            "type": inboxMessageTypeName(message.type),
+            "content": inboxContentPayload(message.content),
             "defaultDestination": inboxDestinationPayload(message.defaultDestination),
-            "customData": message.customData,
-            "actions": message.actions.map { action in
-                [
-                    "id": action.id,
-                    "label": action.label,
-                    "destination": inboxDestinationPayload(action.destination)
-                ] as [String: Any]
-            },
             "sentAt": epochMilliseconds(message.sentAt),
-            "receivedAt": epochMilliseconds(message.receivedAt),
-            // `null` means the push requested no badge change.
-            "badge": message.badge.flatMap(inboxBadgeValue) ?? NSNull(),
-            "isRead": message.isRead,
-            "isArchived": message.isArchived,
-            "source": message.source.rawValue
+            "delivery": message.delivery.rawValue,
+            "state": [
+                "isRead": message.state.isRead,
+                "isArchived": message.state.isArchived
+            ],
+            "attribution": message.attribution
         ]
 
         if let title = message.title { payload["title"] = title }
         if let body = message.body { payload["body"] = body }
-        if let mediaUrl = message.mediaURL { payload["mediaUrl"] = mediaUrl.absoluteString }
-        if let mediaType = message.mediaType { payload["mediaType"] = mediaType }
-        if let collapseId = message.collapseID { payload["collapseId"] = collapseId }
+        if let thumbnailUrl = message.thumbnailURL { payload["thumbnailUrl"] = thumbnailUrl.absoluteString }
 
+        return payload
+    }
+
+    /// The name a message type crosses the bridge as. No `default`, so a new type fails to compile here
+    /// until it is mapped.
+    private static func inboxMessageTypeName(_ type: InboxMessageType) -> String {
+        switch type {
+        case .push: return "push"
+        case .unknown: return "unknown"
+        }
+    }
+
+    /// Converts a message's content into the bridge's wire format. No `default`, so a new content case
+    /// fails to compile here until it is mapped.
+    private static func inboxContentPayload(_ content: InboxContent) -> [String: Any] {
+        switch content {
+        case let .push(push):
+            var payload: [String: Any] = [
+                "type": "push",
+                "actions": push.actions.map { action in
+                    [
+                        "id": action.id,
+                        "label": action.label,
+                        "destination": inboxDestinationPayload(action.destination)
+                    ] as [String: Any]
+                },
+                "customData": push.customData,
+                "receivedAt": epochMilliseconds(push.receivedAt)
+            ]
+            if let title = push.title { payload["title"] = title }
+            if let body = push.body { payload["body"] = body }
+            if let media = push.media {
+                var mediaPayload: [String: Any] = ["url": media.url.absoluteString]
+                if let type = media.type { mediaPayload["type"] = type }
+                payload["media"] = mediaPayload
+            }
+            if let badge = push.badge { payload["badge"] = inboxBadgePayload(badge) }
+            return payload
+        case let .unknown(type, json):
+            return [
+                "type": "unknown",
+                "rawType": type,
+                // The JSON text as stored. Empty when it is not valid UTF-8.
+                "json": String(data: json, encoding: .utf8) ?? ""
+            ]
+        }
+    }
+
+    /// Converts a badge into the bridge's wire format, keeping the four fields the push set.
+    private static func inboxBadgePayload(_ badge: InboxBadge) -> [String: Any] {
+        var payload: [String: Any] = [:]
+        if let apsBadge = badge.apsBadge { payload["apsBadge"] = apsBadge }
+        if let config = badge.config { payload["config"] = config }
+        if let value = badge.value { payload["value"] = value }
+        if let notificationCount = badge.notificationCount { payload["notificationCount"] = notificationCount }
         return payload
     }
 
@@ -407,12 +454,6 @@ extension KlaviyoBridge {
             payload["url"] = url.absoluteString
         }
         return payload
-    }
-
-    /// Flattens the native badge to a single number: the Klaviyo badge value when the push set one,
-    /// otherwise `aps.badge`. Nil when neither is present.
-    private static func inboxBadgeValue(_ badge: InboxBadge) -> Int? {
-        badge.value ?? badge.apsBadge
     }
 
     /// Converts a `Date` to milliseconds since the Unix epoch.
