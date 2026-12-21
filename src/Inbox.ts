@@ -956,10 +956,12 @@ function parseInboxStringMap(
     return {};
   }
 
-  const map: Record<string, string> = {};
+  // Collected as entries and built with Object.fromEntries, which defines own data properties, so a
+  // key such as "__proto__" is kept instead of hitting the Object.prototype setter.
+  const entries: [string, string][] = [];
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value === 'string') {
-      map[key] = value;
+      entries.push([key, value]);
     } else {
       console.warn(
         `[Klaviyo] Ignoring non-string ${label} value for key "${key}" on inbox message ${messageId}`
@@ -967,7 +969,7 @@ function parseInboxStringMap(
     }
   }
 
-  return map;
+  return Object.fromEntries(entries);
 }
 
 /** Parses bridged media, returning `undefined` when it has no usable URL. */
