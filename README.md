@@ -1092,8 +1092,12 @@ After opting in, the only remaining step is on iOS, where capture runs in your N
 ```swift
 import KlaviyoInboxExtension
 
-// In your extension's didReceive, before calling the content handler
-await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
+// In your extension's didReceive, capture the push before calling the content handler.
+// didReceive is not async, so run the capture in a Task and call the content handler after it finishes.
+Task {
+    await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
+    // Your other work, then call contentHandler
+}
 ```
 
 For a runnable reference, see the example app's [NotificationService.swift](example/ios/KlaviyoReactNativeSdkExampleExtension/NotificationService.swift).
