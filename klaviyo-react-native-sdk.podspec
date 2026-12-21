@@ -58,14 +58,14 @@ Pod::Spec.new do |s|
     podfile = Pod::Config.instance.podfile rescue nil
     extension_pods = ["KlaviyoSwiftExtension"]
     extension_pods << "KlaviyoInboxExtension" if ENV['KLAVIYO_INCLUDE_INBOX'] == 'true'
-    leftover = podfile && extension_pods.find do |pod_name|
+    leftover = podfile ? extension_pods.select do |pod_name|
       podfile.dependencies.any? { |d| d.name == pod_name || d.name.start_with?("#{pod_name}/") }
-    end
-    if leftover && !$klaviyo_extension_pod_warned
+    end : []
+    if leftover.any? && !$klaviyo_extension_pod_warned
       $klaviyo_extension_pod_warned = true
-      Pod::UI.warn "KLAVIYO_NATIVE_VIA_SPM is on, but your Podfile still lists pod '#{leftover}'. The extension " \
-                   "would use that CocoaPods copy, not the Swift package the app links (#{klaviyo_swift_version}), and " \
-                   "linking the package into it as well fails with duplicate symbols. Remove the pod and link the " \
+      Pod::UI.warn "KLAVIYO_NATIVE_VIA_SPM is on, but your Podfile still lists #{leftover.map { |n| "pod '#{n}'" }.join(' and ')}. " \
+                   "The extension would use the CocoaPods copy, not the Swift package the app links (#{klaviyo_swift_version}), and " \
+                   "linking the package into it as well fails with duplicate symbols. Remove the pod(s) and link the " \
                    "extension with klaviyo_link_extension_spm or the Xcode package: " \
                    "https://github.com/klaviyo/klaviyo-react-native-sdk#opt-in-to-swift-package-manager-early-access"
     end
