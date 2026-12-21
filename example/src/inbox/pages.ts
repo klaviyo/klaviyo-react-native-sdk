@@ -1,14 +1,44 @@
 import type {
   InboxArchiveFilter,
   InboxMessage,
+  InboxMessageType,
   InboxPage,
   InboxReadFilter,
 } from 'klaviyo-react-native-sdk';
 
-/** The read-state filter the pages are made of. */
+/**
+ * The message-types choice on the screen. `none` sends an empty `types` array, which matches
+ * nothing, so it shows what the SDK does with `[]`.
+ */
+export type InboxTypesChoice = 'all' | 'push' | 'unknown' | 'none';
+
+/** The type buttons, "All" first. */
+export const INBOX_TYPES_CHOICES: readonly InboxTypesChoice[] = [
+  'all',
+  'push',
+  'unknown',
+  'none',
+];
+
+/** The `types` the SDK gets for a choice. `undefined` leaves `types` out, which matches every type. */
+export function typesFor(
+  choice: InboxTypesChoice
+): InboxMessageType[] | undefined {
+  switch (choice) {
+    case 'all':
+      return undefined;
+    case 'none':
+      return [];
+    default:
+      return [choice];
+  }
+}
+
+/** The filters the pages, the unread count and the bulk calls are made of. */
 export interface InboxFilters {
   read: InboxReadFilter;
   archive: InboxArchiveFilter;
+  types: InboxTypesChoice;
 }
 
 /**
@@ -18,6 +48,7 @@ export interface InboxFilters {
 export const DEFAULT_INBOX_FILTERS: InboxFilters = {
   read: 'all',
   archive: 'active',
+  types: 'all',
 };
 
 /** The SDK clamps a page size to 1–100 and defaults it to 20. */
@@ -95,7 +126,7 @@ export function withPages(fetched: readonly InboxPage[]): InboxPagesState {
  * whether a filter change needs a refetch (and a cursor reset).
  */
 export function filtersEqual(a: InboxFilters, b: InboxFilters): boolean {
-  return a.read === b.read && a.archive === b.archive;
+  return a.read === b.read && a.archive === b.archive && a.types === b.types;
 }
 
 /** A short human summary of the loaded pages, for the diagnostics line. */

@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  Share,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -21,6 +23,7 @@ import { InboxTestIDs } from './testIDs';
 import {
   MAX_PAGE_SIZE,
   MIN_PAGE_SIZE,
+  INBOX_TYPES_CHOICES,
   pagesSummary,
   type InboxFilters,
 } from './pages';
@@ -95,6 +98,7 @@ export function InboxScreen() {
       <View style={styles.section}>
         <InboxSummary inbox={inbox} />
         <InboxFilters filters={inbox.filters} onChange={inbox.setFilters} />
+        <InboxBulkActions inbox={inbox} />
         {inbox.stateNotice !== null && (
           <View
             style={styles.inboxStateNotice}
@@ -130,6 +134,9 @@ export function InboxScreen() {
                   key={message.id}
                   message={message}
                   onSetState={inbox.updateMessageState}
+                  onTrackClick={inbox.trackClick}
+                  selected={inbox.selectedIds.includes(message.id)}
+                  onToggleSelect={inbox.toggleSelected}
                 />
               ))}
             </View>
@@ -217,6 +224,28 @@ export function InboxScreen() {
             testID={InboxTestIDs.NEXT_CURSOR}
           />
           <DiagnosticRow
+            label="Last call"
+            value={inbox.lastCall?.name ?? 'None yet'}
+            testID={InboxTestIDs.LAST_CALL_NAME}
+          />
+          <DiagnosticRow
+            label="Args"
+            value={inbox.lastCall?.args ?? ''}
+            testID={InboxTestIDs.LAST_CALL_ARGS}
+          />
+          <DiagnosticRow
+            label="Result"
+            value={inbox.lastCall?.outcome ?? ''}
+            testID={InboxTestIDs.LAST_CALL_OUTCOME}
+          />
+          {inbox.lastCall !== null && (
+            <ShareButton
+              label="Share last call"
+              testID={InboxTestIDs.LAST_CALL_SHARE}
+              text={`${inbox.lastCall.name}\nargs: ${inbox.lastCall.args}\n${inbox.lastCall.outcome}`}
+            />
+          )}
+          <DiagnosticRow
             label="Page size"
             value={String(inbox.pageSize)}
             testID={InboxTestIDs.PAGE_SIZE_VALUE}
@@ -247,6 +276,12 @@ export function InboxScreen() {
             </View>
           </View>
         </Collapsible>
+        <Collapsible
+          title="Cursor tools"
+          testID={InboxTestIDs.CURSOR_TOOLS_TOGGLE}
+        >
+          <CursorTools inbox={inbox} />
+        </Collapsible>
       </View>
     </ScrollView>
   );
@@ -261,7 +296,7 @@ function InboxSummary({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
         </Text>
         <Text style={styles.inboxSummarySubtext}>
           {inbox.filters.read} read · {inbox.filters.archive} archive ·{' '}
-          {inbox.changeSignalCount} signals
+          {inbox.filters.types} types · {inbox.changeSignalCount} signals
         </Text>
       </View>
       {inbox.unreadCount > 0 && (
@@ -342,8 +377,188 @@ function InboxFilters({
         testID={InboxTestIDs.archiveFilter}
         onSelect={(archive) => onChange({ ...filters, archive })}
       />
+      <FilterButtons
+        label="Types"
+        options={INBOX_TYPES_CHOICES}
+        selected={filters.types}
+        testID={InboxTestIDs.typesFilter}
+        onSelect={(types) => onChange({ ...filters, types })}
+      />
     </>
   );
+}
+
+/** The bulk calls. They apply to the chosen Types, so "None" shows the SDK matching nothing. */
+function InboxBulkActions({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
+  const actions = [
+    {
+      label: 'Mark all read',
+      testID: InboxTestIDs.BULK_MARK_ALL_READ,
+      onPress: inbox.markAllRead,
+    },
+    {
+      label: 'Archive all',
+      testID: InboxTestIDs.BULK_ARCHIVE_ALL,
+      onPress: inbox.archiveAll,
+    },
+    {
+      label: 'Unarchive all',
+      testID: InboxTestIDs.BULK_UNARCHIVE_ALL,
+      onPress: inbox.unarchiveAll,
+    },
+    {
+      label: 'Clear all',
+      testID: InboxTestIDs.CLEAR_ALL,
+      onPress: inbox.clearAll,
+    },
+    {
+      label: 'Reset profile',
+      testID: InboxTestIDs.RESET_PROFILE,
+      onPress: inbox.resetProfile,
+    },
+  ];
+  const selected = inbox.selectedIds.length;
+  const selectionActions = [
+    {
+      label: `Mark ${selected} selected read`,
+      testID: InboxTestIDs.SELECTED_MARK_READ,
+      state: 'read' as const,
+    },
+    {
+      label: `Archive ${selected} selected`,
+      testID: InboxTestIDs.SELECTED_ARCHIVE,
+      state: 'archived' as const,
+    },
+  ];
+  return (
+    <View>
+      {selected > 0 && (
+        <View style={styles.inboxFilterOptions}>
+          {selectionActions.map(({ label, testID, state }) => (
+            <TouchableOpacity
+              key={testID}
+              style={styles.inboxFilterButton}
+              onPress={() => fireAndForget(inbox.updateSelected(state))}
+              testID={testID}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+            >
+              <Text style={styles.inboxFilterButtonText}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+      <View style={styles.inboxBulkRow}>
+        {actions.map(({ label, testID, onPress }) => (
+          <TouchableOpacity
+            key={testID}
+            style={styles.inboxFilterButton}
+            onPress={onPress}
+            testID={testID}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+          >
+            <Text style={styles.inboxFilterButtonText}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Share the text, so it can be copied from the share sheet. The example adds no clipboard module. */
+function ShareButton({
+  label,
+  text,
+  testID,
+}: {
+  label: string;
+  text: string;
+  testID: string;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.inboxStateButton}
+      onPress={() => {
+        Share.share({ message: text }).catch(() => {});
+      }}
+      testID={testID}
+      accessibilityRole="button"
+    >
+      <Text style={styles.inboxStateButtonText}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+/**
+ * Cursor checks. Save the next cursor, change the filters or types, then resume: the SDK should
+ * reject it with INBOX_INVALID_CURSOR, because a cursor belongs to the query that issued it. A
+ * pasted cursor is sent under the current filters and types, and the list is left as it is.
+ */
+function CursorTools({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
+  const [pasted, setPasted] = useState('');
+  const next = inbox.pages.nextCursor;
+  return (
+    <View>
+      <DiagnosticRow
+        label="Next cursor"
+        value={next ?? 'None (last page)'}
+        testID={InboxTestIDs.CURSOR_VALUE}
+      />
+      {next !== null && (
+        <ShareButton
+          label="Share cursor"
+          testID={InboxTestIDs.CURSOR_SHARE}
+          text={next}
+        />
+      )}
+      <TouchableOpacity
+        style={styles.inboxStateButton}
+        onPress={inbox.saveCursor}
+        disabled={next === null}
+        testID={InboxTestIDs.CURSOR_SAVE}
+        accessibilityRole="button"
+      >
+        <Text style={styles.inboxStateButtonText}>Save next cursor</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.inboxStateButton}
+        onPress={() => fireAndForget(inbox.resumeSavedCursor())}
+        disabled={inbox.savedCursor === null}
+        testID={InboxTestIDs.CURSOR_RESUME}
+        accessibilityRole="button"
+      >
+        <Text style={styles.inboxStateButtonText}>
+          Resume saved cursor
+          {inbox.savedCursor === null
+            ? ''
+            : ` (${inbox.savedCursor.filters.read}/${inbox.savedCursor.filters.archive}/${inbox.savedCursor.filters.types})`}
+        </Text>
+      </TouchableOpacity>
+      <TextInput
+        value={pasted}
+        onChangeText={setPasted}
+        placeholder="Paste a cursor"
+        autoCapitalize="none"
+        autoCorrect={false}
+        testID={InboxTestIDs.CURSOR_INPUT}
+      />
+      <TouchableOpacity
+        style={styles.inboxStateButton}
+        onPress={() => fireAndForget(inbox.probeCursor(pasted))}
+        testID={InboxTestIDs.CURSOR_FETCH}
+        accessibilityRole="button"
+      >
+        <Text style={styles.inboxStateButtonText}>
+          Fetch with pasted cursor
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function fireAndForget(promise: Promise<void>): void {
+  promise.catch(() => {});
 }
 
 function InboxEmpty({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
