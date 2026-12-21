@@ -53,6 +53,14 @@
     - [Prerequisites](#prerequisites-2)
     - [Setup](#setup-2)
     - [Unregistering from Geofencing](#unregistering-from-geofencing)
+  - [Mobile Inbox](#mobile-inbox)
+    - [Prerequisites](#prerequisites-3)
+    - [Module Configuration](#module-configuration-2)
+    - [Setup](#setup-3)
+    - [Fetching Messages](#fetching-messages)
+    - [Updating Message State](#updating-message-state)
+    - [Observing Changes](#observing-changes)
+    - [Tracking Clicks](#tracking-clicks)
   - [SDK Logging](#sdk-logging)
   - [Troubleshooting](#troubleshooting)
   - [Contributing](#contributing)
@@ -185,8 +193,8 @@ Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_depend
 
 2. Remove any `pod 'KlaviyoSwift'`, `pod 'KlaviyoForms'`, `pod 'KlaviyoLocation'` or `pod 'KlaviyoCore'` lines you added
    yourself. Leaving them adds a second copy and fails the build with "Redefinition of module".
-3. If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` from its Podfile target and link
-   the package into the extension with one of the two options below. This SDK links the native SDK into your **app
+3. If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` (and `pod 'KlaviyoInboxExtension'`,
+   if you use Mobile Inbox) from its Podfile target and link the package into the extension with one of the two options below. This SDK links the native SDK into your **app
    target** for you, but it cannot reach your **extension target**: an extension is a separate target in your Xcode
    project, and only the targets you list get dependencies.
 4. Run `pod install`. `import KlaviyoSwift` works in your app target as usual.
@@ -208,7 +216,9 @@ end
 Replace `YourNotificationServiceExtension` with the exact name of the extension target in Xcode. The helper raises an
 error naming the target if it can't find it. It uses the same native SDK version as this SDK, so you don't set a
 version, and running it again does not add duplicates. Call it without a condition: it follows
-`KLAVIYO_NATIVE_VIA_SPM`, linking the package when the opt-in is on and removing its link when it is off.
+`KLAVIYO_NATIVE_VIA_SPM`, linking the package when the opt-in is on and removing its link when it is off. With
+[Mobile Inbox](#mobile-inbox) on (`ENV['KLAVIYO_INCLUDE_INBOX'] = 'true'`) it also links `KlaviyoInboxExtension`, which
+captures each push for the inbox, and it removes that link when Inbox is turned off.
 
 **Extension option 2: add the package in Xcode yourself.**
 
@@ -219,8 +229,9 @@ version, and running it again does not add duplicates. Call it without a conditi
    **Package Dependencies** tab.
 4. Click **+** and enter `https://github.com/klaviyo/klaviyo-swift-sdk.git` in the search field.
 5. Set **Dependency Rule** to **Exact Version** and enter the version from step 1. Click **Add Package**.
-6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`. Leave the other
-   products set to **None**, because the app target already gets them from this SDK.
+6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`, and for
+   `KlaviyoInboxExtension` if you use Mobile Inbox. Leave the other products set to **None**, because the app target
+   already gets them from this SDK.
 7. Click **Add Package**.
 
 Use the exact version from step 1. If the version you add differs from the one this SDK uses, Xcode can't resolve both
@@ -235,7 +246,7 @@ What to know:
   native SDK twice and fails with duplicate symbol errors. Pod install prints a warning if the pod is still there.
 - Only this opt-in can use a branch or commit of the native SDK, which is for internal development.
 - To go back to the CocoaPods default: remove the `ENV['KLAVIYO_NATIVE_VIA_SPM']` line (or set it to `'false'`), add
-  the extension's `pod 'KlaviyoSwiftExtension'` line back, then follow the CocoaPods steps above and run
+  the extension's `pod 'KlaviyoSwiftExtension'` line back (and `pod 'KlaviyoInboxExtension'` if you use Mobile Inbox), then follow the CocoaPods steps above and run
   `pod install`. If you use the Podfile helper, leave the `klaviyo_link_extension_spm` call in place for that run: with
   the opt-in off it removes the package link it added to your extension target. If you added the package in Xcode
   yourself (option 2), remove it there, because nothing else does: select the project, open **Package Dependencies**,
@@ -326,9 +337,12 @@ Either way, the native SDKs will group and batch API calls to improve performanc
 
 ### Reset Profile
 
-To start a _new_ profile altogether (e.g. if a user logs out), either call `Klaviyo.resetProfile()`
-to clear the currently tracked profile identifiers (e.g. on logout), or use `Klaviyo.setProfile(profile)`
-to overwrite it with a new profile object.
+Call `Klaviyo.resetProfile()` when a user logs out or before switching users on a shared device.
+This clears the current profile identifiers and, if the [Mobile Inbox](#mobile-inbox) module is included,
+clears the on-device inbox for every company. Use `Klaviyo.setProfile(profile)` to update or replace
+identifiers. If your app provides JWTs for [Personalized Forms Authentication](#personalized-forms-authentication),
+resetting or replacing the profile invalidates the cached JWT. The SDK requests a fresh token when needed
+for an identified profile.
 
 ```typescript
 import { Klaviyo } from 'klaviyo-react-native-sdk';
@@ -1035,6 +1049,150 @@ Klaviyo.unregisterGeofencing();
 ```
 
 After unregistering, the SDK will stop monitoring geofences and will no longer report geofence transition events. You can call `registerGeofencing()` again to resume monitoring.
+
+## Mobile Inbox
+
+> Mobile Inbox is available in SDK version 2.9.0 and higher. It requires the native
+> [iOS 5.8.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.8.0) and
+> [Android 4.8.0](https://github.com/klaviyo/klaviyo-android-sdk/releases/tag/4.8.0) SDKs, or newer.
+
+Mobile Inbox keeps the Klaviyo push notifications delivered to a device in an on-device inbox, so your app can show them in its own UI after the notification has left the notification center. The native SDKs capture and store each push (up to 100 messages per company, newest kept) and track read and archived state. The React Native SDK exposes that store to JavaScript. It does not provide inbox UI, and it does not open a message's destination for you.
+
+### Prerequisites
+
+Capture happens natively, because JavaScript cannot run while a push is being delivered. Begin by reviewing the Mobile Inbox
+setup in the README from each native Klaviyo SDK:
+
+- [Android](https://github.com/klaviyo/klaviyo-android-sdk?tab=readme-ov-file#mobile-inbox)
+- [iOS](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox)
+
+### Module Configuration
+
+Unlike In-App Forms and Geofencing, the Mobile Inbox module is **not** included by default. Opt in on each platform you ship:
+
+**iOS** — In your `Podfile`, before the `target` block:
+
+```ruby
+ENV['KLAVIYO_INCLUDE_INBOX'] = 'true'
+```
+
+Then run `pod install`.
+
+**Android** — In your app's `gradle.properties`:
+
+```properties
+klaviyoIncludeInbox=true
+```
+
+If the module is not included, inbox calls log an error and reject with an `InboxError` whose code is `INBOX_UNAVAILABLE`. `Klaviyo.subscribe` is the exception: it logs the error and returns a no-op unsubscribe function.
+
+### Setup
+
+After opting in, the only remaining step is on iOS, where capture runs in your Notification Service Extension. Android needs nothing further: the module captures Klaviyo pushes at app launch, without a register call.
+
+**iOS** — Set up the Notification Service Extension and App Group as described in the [native iOS README](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox), then add the `KlaviyoInboxExtension` pod to your extension target and capture each push before your other work. If you opted in to Swift Package Manager, skip the pod: the extension links the `KlaviyoInboxExtension` package instead, as described in [Opt in to Swift Package Manager](#opt-in-to-swift-package-manager-early-access).
+
+```swift
+import KlaviyoInboxExtension
+
+// In your extension's didReceive, capture the push before calling the content handler.
+// didReceive is not async, so run the capture in a Task and call the content handler after it finishes.
+Task {
+    await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
+    // Then continue with your usual handling, which ends by calling contentHandler
+    KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
+        request: request,
+        bestAttemptContent: bestAttemptContent,
+        contentHandler: contentHandler)
+}
+```
+
+For a runnable reference, see the example app's [NotificationService.swift](example/ios/KlaviyoReactNativeSdkExampleExtension/NotificationService.swift).
+
+> **Note:** Capture is best-effort. A push is not captured when notifications are not allowed for your app, when the iOS App Group is missing or misconfigured, or when the store write takes longer than one second. The notification is still delivered.
+
+### Fetching Messages
+
+`Klaviyo.fetchPage()` returns one page of messages, newest first. By default a page holds unarchived messages, read or unread. Set the page size (1-100, default 20) or filter by read and archived state, and pass `nextCursor` from one page into the next call to keep paging. `Klaviyo.fetchUnreadCount()` returns the count of unread, unarchived messages, which is what an inbox badge might show.
+
+```typescript
+import { Klaviyo } from 'klaviyo-react-native-sdk';
+
+// First page of active messages, then the next one
+const page = await Klaviyo.fetchPage({ pageSize: 20 });
+if (page.nextCursor) {
+  const nextPage = await Klaviyo.fetchPage({ cursor: page.nextCursor });
+}
+
+const unread = await Klaviyo.fetchUnreadCount();
+```
+
+Reads cover the company the SDK was initialized with, so they return empty results until `Klaviyo.initialize` has run. A failure rejects with an `InboxError` carrying a stable `InboxErrorCode`.
+
+A message has an envelope and typed `content`. Check `content.type` to reach a push's `actions` and `customData`:
+
+```typescript
+if (message.content.type === 'push') {
+  const { actions, customData } = message.content;
+}
+```
+
+A push's `badge` is what the push set for the app icon, not the inbox's unread count: use `Klaviyo.fetchUnreadCount()` for that.
+
+### Updating Message State
+
+Read and archived state are independent, and are stored on the device only. A message's current state is `message.state`; the change you ask for is an `InboxMessageStateChange`: `'read'`, `'unread'`, `'archived'` or `'unarchived'`. Use `updateMessageState` for one message, `updateMessageStatesByIds` for a list, or `updateMessageStates` with an `InboxFilter` to change many at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
+
+```typescript
+import {
+  Klaviyo,
+  InboxFilter,
+  InboxReadFilter,
+  InboxArchiveFilter,
+} from 'klaviyo-react-native-sdk';
+
+// One message
+await Klaviyo.updateMessageState(message.id, 'read');
+
+// Archive every active message
+await Klaviyo.updateMessageStates(
+  'archived',
+  InboxFilter.where(InboxReadFilter.All, InboxArchiveFilter.Active)
+);
+
+// Mark every unread message as read
+await Klaviyo.updateMessageStates(
+  'read',
+  InboxFilter.where(InboxReadFilter.Unread, InboxArchiveFilter.Active)
+);
+```
+
+`Klaviyo.resetProfile()` clears the inbox (see [Reset Profile](#reset-profile)). `Klaviyo.clearAll()` removes the current company's messages without resetting the profile.
+
+### Observing Changes
+
+`Klaviyo.subscribe` calls your handler when a push is captured, a message's state changes, or messages are cleared. The event carries no data: fetch the page you are showing again. It returns a function that removes the handler. Changes that happen while the app is suspended are not replayed, so also fetch on launch and when the app returns to the foreground.
+
+```typescript
+const unsubscribe = Klaviyo.subscribe(() => {
+  // Fetch again here
+});
+
+// Later, e.g. when the screen unmounts
+unsubscribe();
+```
+
+### Tracking Clicks
+
+When the user taps a message, or one of the buttons your UI shows for it (built from the `actions` of a push's content, `message.content.actions`), call `Klaviyo.trackMessageClick`. It records a **Clicked Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also update message state where it fits your UI.
+
+```typescript
+// The user tapped the message
+await Klaviyo.trackMessageClick(message.id);
+
+// The user tapped one of its buttons
+await Klaviyo.trackMessageClick(message.id, { actionId: action.id });
+```
 
 ## SDK Logging
 
