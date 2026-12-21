@@ -442,6 +442,28 @@ describe('parseInboxMessage', () => {
       );
     });
 
+    it('keeps a "__proto__" key as an own entry in custom data and attribution', () => {
+      // JSON.parse creates "__proto__" as an own property, as a bridged payload would.
+      const protoMap = JSON.parse('{"__proto__":"value","keep":"yes"}');
+      const message = parseInboxMessage(
+        validBridgedMessage({
+          attribution: protoMap,
+          content: {
+            ...(validBridgedMessage().content as object),
+            customData: protoMap,
+          },
+        })
+      );
+      const customData =
+        message?.content.type === 'push' ? message.content.customData : {};
+
+      expect(Object.keys(customData)).toEqual(['__proto__', 'keep']);
+      expect(Object.keys(message?.attribution ?? {})).toEqual([
+        '__proto__',
+        'keep',
+      ]);
+    });
+
     it('falls back to empty attribution and warns', () => {
       const message = parseInboxMessage(
         validBridgedMessage({ attribution: 'nope' })
