@@ -96,6 +96,7 @@ export function useInbox() {
   // test app's view model tracks request counts.
   const latestFirstPageRequest = useRef(0);
   const latestNextPageRequest = useRef(0);
+  const latestUnreadCountRequest = useRef(0);
   const filtersRef = useRef<InboxFilters>(DEFAULT_INBOX_FILTERS);
   const pageSizeRef = useRef<number>(DEFAULT_PAGE_SIZE);
   const nextCursorRef = useRef<string | null>(null);
@@ -109,12 +110,16 @@ export function useInbox() {
   loadedPageCountRef.current = state.pages.pages.length;
 
   const refreshUnreadCount = useCallback(async () => {
+    // Overlapping refreshes can resolve out of order, so only the latest one may apply.
+    const request = ++latestUnreadCountRequest.current;
     try {
       const count = await Klaviyo.fetchUnreadCount();
+      if (request !== latestUnreadCountRequest.current) return;
       setState((prev) =>
         prev.unreadCount === count ? prev : { ...prev, unreadCount: count }
       );
     } catch (error) {
+      if (request !== latestUnreadCountRequest.current) return;
       setState((prev) => ({
         ...prev,
         errorMessage: describeInboxError(error),
