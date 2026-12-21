@@ -12,7 +12,12 @@ import {
   validateInboxIdsUpdate,
   validateInboxPageOptions,
   validateInboxStateUpdate,
+  validateInboxTypesOptions,
 } from '../Inbox';
+
+/** A list with a hole at index 0, which `some` and `every` skip over. */
+const sparseTypes: unknown[] = [];
+sparseTypes[1] = 'push';
 
 /** A complete, valid bridged push content, as the native bridges emit one. */
 function validBridgedPushContent(
@@ -660,6 +665,26 @@ describe('validateInboxPageOptions', () => {
       );
     });
   });
+
+  describe('types', () => {
+    it.each([
+      ['no types', undefined],
+      ['an empty list, which matches nothing', []],
+      ['both known types', ['push', 'unknown']],
+    ])('accepts %s', (_label, types) => {
+      expect(validateInboxPageOptions({ types })).toBeNull();
+    });
+
+    it.each([
+      ['an unknown name', ['sms']],
+      ['a string instead of a list', 'push'],
+      ['null', null],
+      ['a non-string entry', [1]],
+      ['a sparse list', sparseTypes],
+    ])('rejects %s', (_label, types) => {
+      expect(validateInboxPageOptions({ types })).toContain('types');
+    });
+  });
 });
 
 describe('validateInboxClick', () => {
@@ -875,6 +900,68 @@ describe('validateInboxFilterUpdate', () => {
     expect(validateInboxFilterUpdate('read', filter)).toContain(
       'archiveFilter'
     );
+  });
+
+  it.each([
+    ['an unknown name', ['sms']],
+    ['a string instead of a list', 'push'],
+    ['null', null],
+    ['a non-string entry', [1]],
+    ['a sparse list', sparseTypes],
+  ])('rejects types that are %s', (_label, types) => {
+    expect(
+      validateInboxFilterUpdate('read', {
+        readFilter: 'all',
+        archiveFilter: 'all',
+        types,
+      })
+    ).toContain('types');
+  });
+
+  it('accepts a filter with or without types, including an empty list', () => {
+    for (const types of [undefined, [], ['push'], ['push', 'unknown']]) {
+      expect(
+        validateInboxFilterUpdate('read', {
+          readFilter: 'all',
+          archiveFilter: 'all',
+          types,
+        })
+      ).toBeNull();
+    }
+  });
+
+  it('points at InboxFilter.where with its optional types when no filter is given', () => {
+    expect(validateInboxFilterUpdate('read', undefined)).toContain(
+      'InboxFilter.where(read, archive, types?)'
+    );
+  });
+});
+
+describe('validateInboxTypesOptions', () => {
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['an empty object', {}],
+    ['an empty list', { types: [] }],
+    ['both known types', { types: ['push', 'unknown'] }],
+  ])('accepts %s', (_label, options) => {
+    expect(validateInboxTypesOptions(options)).toBeNull();
+  });
+
+  it.each([
+    ['an unknown name', { types: ['sms'] }],
+    ['null types', { types: null }],
+    ['a non-string entry', { types: [1] }],
+    ['a sparse list', { types: sparseTypes }],
+  ])('rejects %s', (_label, options) => {
+    expect(validateInboxTypesOptions(options)).toContain('types');
+  });
+
+  it.each([
+    ['an array', []],
+    ['a string', 'push'],
+  ])('rejects options that are %s', (_label, options) => {
+    expect(validateInboxTypesOptions(options)).toContain('must be an object');
   });
 });
 

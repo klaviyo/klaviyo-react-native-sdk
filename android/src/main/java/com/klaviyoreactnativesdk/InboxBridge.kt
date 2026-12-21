@@ -22,7 +22,10 @@ internal interface InboxBridge {
     promise: Promise,
   )
 
-  fun fetchUnreadCount(promise: Promise)
+  fun fetchUnreadCount(
+    types: ReadableArray?,
+    promise: Promise,
+  )
 
   fun updateMessageState(
     messageId: String,
@@ -46,6 +49,7 @@ internal interface InboxBridge {
     state: String,
     readFilter: String,
     archiveFilter: String,
+    types: ReadableArray?,
     promise: Promise,
   )
 
@@ -57,7 +61,10 @@ internal interface InboxBridge {
   )
 
   /** Removes every message for the current company, resolving how many were removed. */
-  fun clearAll(promise: Promise)
+  fun clearAll(
+    types: ReadableArray?,
+    promise: Promise,
+  )
 
   /** Starts delivering inbox change invalidations. Registering again replaces the subscription. */
   fun registerChangeHandler(onChange: () -> Unit)

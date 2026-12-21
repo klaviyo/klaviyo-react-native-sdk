@@ -75,13 +75,23 @@ extension KlaviyoBridge {
             archiveFilter = parsed
         }
 
+        // Reject an unrecognized type rather than widen the page to every type.
+        let types: Set<InboxMessageType>?
+        do {
+            types = try inboxTypes(from: options?["types"])
+        } catch {
+            reject(InboxErrorCode.storageFailure, inboxTypesMessage(error))
+            return
+        }
+
         Task {
             let cursor = cursorToken.map { InboxCursor(token: $0) }
             let query = InboxQuery(
                 pageSize: pageSize ?? InboxQuery.defaultPageSize,
                 cursor: cursor,
                 readFilter: readFilter,
-                archiveFilter: archiveFilter
+                archiveFilter: archiveFilter,
+                types: types
             )
 
             do {
@@ -100,16 +110,25 @@ extension KlaviyoBridge {
         #endif
     }
 
-    /// Counts unread, unarchived messages.
+    /// Counts unread, unarchived messages, of the given types or of every type when `types` is `nil`.
     @objc
     public static func fetchInboxUnreadCount(
+        types rawTypes: [Any]?,
         resolve: @escaping (NSNumber) -> Void,
         reject: @escaping (String, String) -> Void
     ) {
         #if canImport(KlaviyoInbox)
+        let types: Set<InboxMessageType>?
+        do {
+            types = try inboxTypes(from: rawTypes)
+        } catch {
+            reject(InboxErrorCode.storageFailure, inboxTypesMessage(error))
+            return
+        }
+
         Task {
             do {
-                let unread = try await KlaviyoSDK().mobileInbox.fetchUnreadCount()
+                let unread = try await KlaviyoSDK().mobileInbox.fetchUnreadCount(types: types)
                 resolve(NSNumber(value: unread))
             } catch {
                 let payload = inboxErrorPayload(error)
@@ -190,6 +209,7 @@ extension KlaviyoBridge {
         state: String,
         readFilter: String,
         archiveFilter: String,
+        types rawTypes: [Any]?,
         resolve: @escaping (NSNumber) -> Void,
         reject: @escaping (String, String) -> Void
     ) {
@@ -207,12 +227,19 @@ extension KlaviyoBridge {
             reject(InboxErrorCode.storageFailure, "Unrecognized inbox archiveFilter '\(archiveFilter)'")
             return
         }
+        let types: Set<InboxMessageType>?
+        do {
+            types = try inboxTypes(from: rawTypes)
+        } catch {
+            reject(InboxErrorCode.storageFailure, inboxTypesMessage(error))
+            return
+        }
 
         Task {
             do {
                 let changed = try await KlaviyoSDK().mobileInbox.setMessageState(
                     messageState,
-                    matching: .where(read: read, archive: archive)
+                    matching: .where(read: read, archive: archive, types: types)
                 )
                 resolve(NSNumber(value: changed))
             } catch {
@@ -255,17 +282,27 @@ extension KlaviyoBridge {
         #endif
     }
 
-    /// Removes every message this device has for the current company, and resolves how many were
-    /// removed. Messages for other companies are left alone.
+    /// Removes the messages of the given types this device has for the current company, or every
+    /// message when `types` is `nil`, and resolves how many were removed. Messages for other companies
+    /// are left alone.
     @objc
     public static func clearInbox(
+        types rawTypes: [Any]?,
         resolve: @escaping (NSNumber) -> Void,
         reject: @escaping (String, String) -> Void
     ) {
         #if canImport(KlaviyoInbox)
+        let types: Set<InboxMessageType>?
+        do {
+            types = try inboxTypes(from: rawTypes)
+        } catch {
+            reject(InboxErrorCode.storageFailure, inboxTypesMessage(error))
+            return
+        }
+
         Task {
             do {
-                resolve(NSNumber(value: try await KlaviyoSDK().mobileInbox.clearAll()))
+                resolve(NSNumber(value: try await KlaviyoSDK().mobileInbox.clearAll(types: types)))
             } catch {
                 let payload = inboxErrorPayload(error)
                 reject(payload.0, payload.1)
@@ -345,6 +382,35 @@ extension KlaviyoBridge {
         case "all": return .all
         default: return nil
         }
+    }
+
+    /// A message type name the bridge does not know.
+    private struct InboxTypesError: Error {
+        let message: String
+    }
+
+    /// Maps the bridge's list of message type names onto the native set. `nil` or `null` means every
+    /// type, and an empty list means none. An unrecognized name throws instead of being dropped, so a typo
+    /// cannot widen a bulk change to messages it was not meant for.
+    private static func inboxTypes(from raw: Any?) throws -> Set<InboxMessageType>? {
+        guard let raw = raw, !(raw is NSNull) else { return nil }
+        guard let names = raw as? [Any] else {
+            throw InboxTypesError(message: "Inbox types must be a list of type names")
+        }
+
+        var types = Set<InboxMessageType>()
+        for name in names {
+            switch name as? String {
+            case "push": types.insert(.push)
+            case "unknown": types.insert(.unknown)
+            default: throw InboxTypesError(message: "Unrecognized inbox type '\(name)'")
+            }
+        }
+        return types
+    }
+
+    private static func inboxTypesMessage(_ error: Error) -> String {
+        (error as? InboxTypesError)?.message ?? "Unrecognized inbox types"
     }
 
     /// Maps a native `InboxError` to a rejection code and message.
