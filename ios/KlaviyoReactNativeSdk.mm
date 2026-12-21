@@ -245,7 +245,7 @@ RCT_EXPORT_METHOD(fetchInboxPage: (NSDictionary *)options
                                        }];
 }
 
-RCT_EXPORT_METHOD(fetchInboxUnreadCount: (NSArray<NSString *> *)types
+RCT_EXPORT_METHOD(fetchInboxUnreadCount: (NSArray *)types
                   resolver: (RCTPromiseResolveBlock)resolve
                   rejecter: (RCTPromiseRejectBlock)reject) {
     [KlaviyoBridge fetchInboxUnreadCountWithTypes:types resolve:^(NSNumber *count) {
@@ -288,7 +288,7 @@ RCT_EXPORT_METHOD(trackInboxMessageClick: (NSString *)messageId
 RCT_EXPORT_METHOD(updateInboxMessageStates: (NSString *)state
                   readFilter: (NSString *)readFilter
                   archiveFilter: (NSString *)archiveFilter
-                  types: (NSArray<NSString *> *)types
+                  types: (NSArray *)types
                   resolver: (RCTPromiseResolveBlock)resolve
                   rejecter: (RCTPromiseRejectBlock)reject) {
     [KlaviyoBridge updateInboxMessageStatesWithState:state
@@ -317,7 +317,7 @@ RCT_EXPORT_METHOD(updateInboxMessageStatesByIds: (NSString *)state
                                                    }];
 }
 
-RCT_EXPORT_METHOD(clearInbox: (NSArray<NSString *> *)types
+RCT_EXPORT_METHOD(clearInbox: (NSArray *)types
                   resolver: (RCTPromiseResolveBlock)resolve
                   rejecter: (RCTPromiseRejectBlock)reject) {
     [KlaviyoBridge clearInboxWithTypes:types resolve:^(NSNumber *clearedCount) {

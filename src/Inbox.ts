@@ -300,6 +300,8 @@ export const InboxFilter = {
    *
    * @param read Whether read messages, unread messages, or both match
    * @param archive Whether archived messages, messages that are not archived, or both match
+   * @param types Only these message types match. Leave it out to match every type, including
+   *   `'unknown'`. An empty array matches nothing
    */
   where(
     read: InboxReadFilter,
@@ -749,15 +751,21 @@ function validateInboxTypes(types: unknown, label: string): string | null {
     return null;
   }
 
-  if (
-    !Array.isArray(types) ||
-    types.some(
-      (type) =>
-        typeof type !== 'string' ||
-        !(INBOX_MESSAGE_TYPES as readonly string[]).includes(type)
-    )
-  ) {
-    return `${label} must be an array containing only: ${INBOX_MESSAGE_TYPES.join(', ')}`;
+  const error = `${label} must be an array containing only: ${INBOX_MESSAGE_TYPES.join(', ')}`;
+  if (!Array.isArray(types)) {
+    return error;
+  }
+
+  // Index by position: `some` skips the holes in a sparse array, which would then reach native as
+  // `undefined`.
+  for (let index = 0; index < types.length; index++) {
+    const type: unknown = types[index];
+    if (
+      typeof type !== 'string' ||
+      !(INBOX_MESSAGE_TYPES as readonly string[]).includes(type)
+    ) {
+      return error;
+    }
   }
 
   return null;
@@ -910,7 +918,7 @@ export function validateInboxFilterUpdate(
   }
 
   if (typeof filter !== 'object' || filter === null) {
-    return 'Inbox filter is required: use InboxFilter.allMessages or InboxFilter.where(read, archive)';
+    return 'Inbox filter is required: use InboxFilter.allMessages or InboxFilter.where(read, archive, types?)';
   }
 
   const { readFilter, archiveFilter, types } = filter as Record<

@@ -113,7 +113,7 @@ extension KlaviyoBridge {
     /// Counts unread, unarchived messages, of the given types or of every type when `types` is `nil`.
     @objc
     public static func fetchInboxUnreadCount(
-        types rawTypes: [String]?,
+        types rawTypes: [Any]?,
         resolve: @escaping (NSNumber) -> Void,
         reject: @escaping (String, String) -> Void
     ) {
@@ -209,7 +209,7 @@ extension KlaviyoBridge {
         state: String,
         readFilter: String,
         archiveFilter: String,
-        types rawTypes: [String]?,
+        types rawTypes: [Any]?,
         resolve: @escaping (NSNumber) -> Void,
         reject: @escaping (String, String) -> Void
     ) {
@@ -287,7 +287,7 @@ extension KlaviyoBridge {
     /// are left alone.
     @objc
     public static func clearInbox(
-        types rawTypes: [String]?,
+        types rawTypes: [Any]?,
         resolve: @escaping (NSNumber) -> Void,
         reject: @escaping (String, String) -> Void
     ) {
@@ -384,7 +384,6 @@ extension KlaviyoBridge {
         }
     }
 
-    /// Maps a native `InboxError` to a rejection code and message.
     /// A message type name the bridge does not know.
     private struct InboxTypesError: Error {
         let message: String
@@ -414,6 +413,7 @@ extension KlaviyoBridge {
         (error as? InboxTypesError)?.message ?? "Unrecognized inbox types"
     }
 
+    /// Maps a native `InboxError` to a rejection code and message.
     private static func inboxErrorPayload(_ error: Error) -> (String, String) {
         guard let inboxError = error as? InboxError else {
             return (
