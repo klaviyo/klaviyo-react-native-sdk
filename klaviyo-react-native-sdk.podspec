@@ -53,12 +53,17 @@ Pod::Spec.new do |s|
 
     # A `pod 'KlaviyoSwiftExtension'` left in the Podfile gives the extension a CocoaPods copy of the native SDK, which may
     # not be the version the app links, and links the native SDK twice if the extension also gets the package from the
-    # Podfile helper or Xcode. Warn once. Skipped when there is no Podfile to read, such as `pod ipc spec`.
+    # Podfile helper or Xcode. The same goes for `pod 'KlaviyoInboxExtension'` when Inbox is on, because the helper then
+    # links that package product too. Warn once. Skipped when there is no Podfile to read, such as `pod ipc spec`.
     podfile = Pod::Config.instance.podfile rescue nil
-    if podfile && !$klaviyo_extension_pod_warned &&
-       podfile.dependencies.any? { |d| d.name == "KlaviyoSwiftExtension" || d.name.start_with?("KlaviyoSwiftExtension/") }
+    extension_pods = ["KlaviyoSwiftExtension"]
+    extension_pods << "KlaviyoInboxExtension" if ENV['KLAVIYO_INCLUDE_INBOX'] == 'true'
+    leftover = podfile && extension_pods.find do |pod_name|
+      podfile.dependencies.any? { |d| d.name == pod_name || d.name.start_with?("#{pod_name}/") }
+    end
+    if leftover && !$klaviyo_extension_pod_warned
       $klaviyo_extension_pod_warned = true
-      Pod::UI.warn "KLAVIYO_NATIVE_VIA_SPM is on, but your Podfile still lists pod 'KlaviyoSwiftExtension'. The extension " \
+      Pod::UI.warn "KLAVIYO_NATIVE_VIA_SPM is on, but your Podfile still lists pod '#{leftover}'. The extension " \
                    "would use that CocoaPods copy, not the Swift package the app links (#{klaviyo_swift_version}), and " \
                    "linking the package into it as well fails with duplicate symbols. Remove the pod and link the " \
                    "extension with klaviyo_link_extension_spm or the Xcode package: " \

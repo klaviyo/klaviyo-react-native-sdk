@@ -1090,7 +1090,7 @@ If the module is not included, inbox calls log an error and reject with an `Inbo
 
 After opting in, the only remaining step is on iOS, where capture runs in your Notification Service Extension. Android needs nothing further: the module captures Klaviyo pushes at app launch, without a register call.
 
-**iOS** — Set up the Notification Service Extension and App Group as described in the [native iOS README](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox), then add the `KlaviyoInboxExtension` pod to your extension target and capture each push before your other work:
+**iOS** — Set up the Notification Service Extension and App Group as described in the [native iOS README](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox), then add the `KlaviyoInboxExtension` pod to your extension target and capture each push before your other work. If you opted in to Swift Package Manager, skip the pod: the extension links the `KlaviyoInboxExtension` package instead, as described in [Opt in to Swift Package Manager](#opt-in-to-swift-package-manager-early-access).
 
 ```swift
 import KlaviyoInboxExtension
