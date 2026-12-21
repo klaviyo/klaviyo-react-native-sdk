@@ -8,5 +8,9 @@
 #
 # For local SDK development: set to true in your local.properties file
 # you must set separately for the example app and the library
+#
+# The Mobile Inbox modules (sdk:inbox, sdk:inbox-core) first shipped in Android SDK 4.8.0.
+# With localCompositeBuild=true, point localSdkPath at a 4.8.0 or later checkout. An older
+# checkout fails at configuration with "Project with path ':sdk:inbox' not found".
 localCompositeBuild=false
 localSdkPath=../../../klaviyo-android-sdk
