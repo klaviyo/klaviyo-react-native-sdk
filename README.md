@@ -1096,7 +1096,11 @@ import KlaviyoInboxExtension
 // didReceive is not async, so run the capture in a Task and call the content handler after it finishes.
 Task {
     await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
-    // Your other work, then call contentHandler
+    // Then continue with your usual handling, which ends by calling contentHandler
+    KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
+        request: request,
+        bestAttemptContent: bestAttemptContent,
+        contentHandler: contentHandler)
 }
 ```
 
