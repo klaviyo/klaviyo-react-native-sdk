@@ -1761,11 +1761,16 @@ describe('Klaviyo SDK', () => {
     });
 
     describe('types filter', () => {
+      // A list with a hole, which `some` and `every` skip over.
+      const sparseTypes: unknown[] = [];
+      sparseTypes[1] = 'push';
+
       const invalidTypes = [
         ['an unknown name', ['sms']],
         ['a string instead of a list', 'push'],
         ['null', null],
         ['a non-string entry', [1]],
+        ['a sparse list', sparseTypes],
       ] as const;
 
       describe('InboxFilter.where', () => {
@@ -1926,6 +1931,26 @@ describe('Klaviyo SDK', () => {
             'unread',
             'active',
             ['push']
+          );
+        });
+
+        it("forwards the filter's types without repeats", async () => {
+          native().updateInboxMessageStates.mockResolvedValue(1);
+
+          await Klaviyo.updateMessageStates(
+            'read',
+            InboxFilter.where(InboxReadFilter.All, InboxArchiveFilter.All, [
+              'push',
+              'push',
+              'unknown',
+            ])
+          );
+
+          expect(native().updateInboxMessageStates).toHaveBeenCalledWith(
+            'read',
+            'all',
+            'all',
+            ['push', 'unknown']
           );
         });
 
