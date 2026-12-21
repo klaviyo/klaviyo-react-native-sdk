@@ -193,8 +193,8 @@ Xcode resolves the package from GitHub. It needs React Native 0.76+ (`spm_depend
 
 2. Remove any `pod 'KlaviyoSwift'`, `pod 'KlaviyoForms'`, `pod 'KlaviyoLocation'` or `pod 'KlaviyoCore'` lines you added
    yourself. Leaving them adds a second copy and fails the build with "Redefinition of module".
-3. If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` from its Podfile target and link
-   the package into the extension with one of the two options below. This SDK links the native SDK into your **app
+3. If you have a notification service extension, remove `pod 'KlaviyoSwiftExtension'` (and `pod 'KlaviyoInboxExtension'`,
+   if you use Mobile Inbox) from its Podfile target and link the package into the extension with one of the two options below. This SDK links the native SDK into your **app
    target** for you, but it cannot reach your **extension target**: an extension is a separate target in your Xcode
    project, and only the targets you list get dependencies.
 4. Run `pod install`. `import KlaviyoSwift` works in your app target as usual.
@@ -216,7 +216,9 @@ end
 Replace `YourNotificationServiceExtension` with the exact name of the extension target in Xcode. The helper raises an
 error naming the target if it can't find it. It uses the same native SDK version as this SDK, so you don't set a
 version, and running it again does not add duplicates. Call it without a condition: it follows
-`KLAVIYO_NATIVE_VIA_SPM`, linking the package when the opt-in is on and removing its link when it is off.
+`KLAVIYO_NATIVE_VIA_SPM`, linking the package when the opt-in is on and removing its link when it is off. With
+[Mobile Inbox](#mobile-inbox) on (`ENV['KLAVIYO_INCLUDE_INBOX'] = 'true'`) it also links `KlaviyoInboxExtension`, which
+captures each push for the inbox, and it removes that link when Inbox is turned off.
 
 **Extension option 2: add the package in Xcode yourself.**
 
@@ -227,8 +229,9 @@ version, and running it again does not add duplicates. Call it without a conditi
    **Package Dependencies** tab.
 4. Click **+** and enter `https://github.com/klaviyo/klaviyo-swift-sdk.git` in the search field.
 5. Set **Dependency Rule** to **Exact Version** and enter the version from step 1. Click **Add Package**.
-6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`. Leave the other
-   products set to **None**, because the app target already gets them from this SDK.
+6. In the product list, set **Add to Target** to your extension target for `KlaviyoSwiftExtension`, and for
+   `KlaviyoInboxExtension` if you use Mobile Inbox. Leave the other products set to **None**, because the app target
+   already gets them from this SDK.
 7. Click **Add Package**.
 
 Use the exact version from step 1. If the version you add differs from the one this SDK uses, Xcode can't resolve both
@@ -243,7 +246,7 @@ What to know:
   native SDK twice and fails with duplicate symbol errors. Pod install prints a warning if the pod is still there.
 - Only this opt-in can use a branch or commit of the native SDK, which is for internal development.
 - To go back to the CocoaPods default: remove the `ENV['KLAVIYO_NATIVE_VIA_SPM']` line (or set it to `'false'`), add
-  the extension's `pod 'KlaviyoSwiftExtension'` line back, then follow the CocoaPods steps above and run
+  the extension's `pod 'KlaviyoSwiftExtension'` line back (and `pod 'KlaviyoInboxExtension'` if you use Mobile Inbox), then follow the CocoaPods steps above and run
   `pod install`. If you use the Podfile helper, leave the `klaviyo_link_extension_spm` call in place for that run: with
   the opt-in off it removes the package link it added to your extension target. If you added the package in Xcode
   yourself (option 2), remove it there, because nothing else does: select the project, open **Package Dependencies**,
@@ -1087,7 +1090,7 @@ If the module is not included, inbox calls log an error and reject with an `Inbo
 
 After opting in, the only remaining step is on iOS, where capture runs in your Notification Service Extension. Android needs nothing further: the module captures Klaviyo pushes at app launch, without a register call.
 
-**iOS** — Set up the Notification Service Extension and App Group as described in the [native iOS README](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox), then add the `KlaviyoInboxExtension` pod to your extension target and capture each push before your other work:
+**iOS** — Set up the Notification Service Extension and App Group as described in the [native iOS README](https://github.com/klaviyo/klaviyo-swift-sdk?tab=readme-ov-file#mobile-inbox), then add the `KlaviyoInboxExtension` pod to your extension target and capture each push before your other work. If you opted in to Swift Package Manager, skip the pod: the extension links the `KlaviyoInboxExtension` package instead, as described in [Opt in to Swift Package Manager](#opt-in-to-swift-package-manager-early-access).
 
 ```swift
 import KlaviyoInboxExtension
