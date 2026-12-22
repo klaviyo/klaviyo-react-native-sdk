@@ -37,7 +37,7 @@ function fireAndForget(promise: Promise<void>): void {
   });
 }
 
-/** A human message for an inbox failure, matching the native test apps' wording. */
+/** A human message for an inbox failure. An `InboxError` shows its stable code, such as `INBOX_INVALID_CURSOR`. */
 export function describeInboxError(error: unknown): string {
   if (error instanceof InboxError) {
     if (error.code === InboxErrorCode.Unavailable) {
@@ -227,6 +227,10 @@ export function useInbox() {
         setState((prev) => ({
           ...prev,
           pages: withPages(fetched),
+          // A reload can drop messages from view, so keep only the ticked IDs still on screen.
+          selectedIds: prev.selectedIds.filter((id) =>
+            fetched.some((page) => page.messages.some((m) => m.id === id))
+          ),
           isLoading: false,
         }));
         // The unread count is independent of the page filters, so refresh it too.
@@ -305,7 +309,12 @@ export function useInbox() {
       // The pages and cursor were issued under the old filters. Drop them now, so a failed
       // replacement fetch cannot leave a cursor that Load next page would send with the new filters.
       nextCursorRef.current = null;
-      setState((prev) => ({ ...prev, filters: next, pages: EMPTY_PAGES }));
+      setState((prev) => ({
+        ...prev,
+        filters: next,
+        pages: EMPTY_PAGES,
+        selectedIds: [],
+      }));
       fireAndForget(fetchFirstPage());
     },
     [fetchFirstPage]
@@ -407,6 +416,7 @@ export function useInbox() {
       );
       setState((prev) => ({
         ...prev,
+        selectedIds: [],
         stateNotice: `Removed ${removed} ${
           removed === 1 ? 'message' : 'messages'
         }.`,

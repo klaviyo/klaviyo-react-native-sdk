@@ -70,7 +70,7 @@ export function InboxMessageRow({
         onPress={() => onTrackClick(message.id)}
         testID={InboxTestIDs.messageTap(message.id)}
         accessibilityRole="button"
-        accessibilityLabel="Track a click on this message"
+        accessibilityHint="Tracks a click on this message"
       >
         <View style={styles.inboxMessageTitleRow}>
           <View

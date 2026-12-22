@@ -104,6 +104,10 @@ function pushContent(
   };
 }
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   changeHandler = null;
@@ -528,7 +532,6 @@ describe('InboxScreen', () => {
     expect(
       await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
     ).toHaveTextContent('Removed 2 messages.');
-    alert.mockRestore();
   });
 
   it('sends an empty types array for None', async () => {
@@ -754,6 +757,37 @@ describe('InboxScreen', () => {
     expect(
       await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
     ).toHaveTextContent(/Profile reset/);
-    alert.mockRestore();
+  });
+  it('archives the selected messages by ID', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+    mockUpdateMessageStatesByIds.mockResolvedValue(1);
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.selectToggle('msg-1'))
+    );
+    fireEvent.press(await screen.findByText('Archive 1 selected'));
+
+    await waitFor(() =>
+      expect(mockUpdateMessageStatesByIds).toHaveBeenCalledWith('archived', [
+        'msg-1',
+      ])
+    );
+  });
+
+  it('unticks the selection when the types change', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.selectToggle('msg-1'))
+    );
+    await screen.findByText('Mark 1 selected read');
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.typesFilter('push')));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId(InboxTestIDs.SELECTED_MARK_READ)).toBeNull()
+    );
   });
 });
