@@ -40,10 +40,10 @@
 # the class does not exist.
 -keep class com.klaviyoreactnativesdk.InboxBridgeImpl { <init>(); }
 
-# Mobile Inbox's Room database, from klaviyo-android-sdk:inbox. Room's own rule has no member
-# spec, so on AGP 9 R8 strips this constructor. Without this rule, minified release builds
-# display inbox pushes but never store them, and the inbox stays empty:
+# Mobile Inbox's Room database, from klaviyo-android-sdk:inbox. Without this, minified AGP 9
+# release builds display inbox pushes but never store them, and the inbox stays empty:
 #
+#   E KlaviyoInboxRepository: Mobile Inbox failed to store a push
 #   E KlaviyoInboxRepository: java.lang.NoSuchMethodException: com.klaviyo.inbox.InboxDatabase_Impl.<init> []
 #
 # Inert in a build without the inbox module. Delete it once klaviyo-android-sdk:inbox carries
