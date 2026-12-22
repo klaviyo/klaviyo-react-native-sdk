@@ -385,6 +385,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: -spacing.xs / 2,
   },
+  inboxBulkRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -spacing.xs / 2,
+  },
   inboxFilterButton: {
     ...buttonBase,
     flex: 1,
