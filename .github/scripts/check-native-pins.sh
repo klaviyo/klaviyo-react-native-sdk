@@ -91,9 +91,11 @@ released_re='^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$'
 # The podspec may only carry Klaviyo CocoaPods dependencies pinned exactly to klaviyo_swift_version. An unpinned
 # or ranged s.dependency would resolve to trunk's frozen 5.6.0 without the Specs/ source.
 podspec_dep_ok="^[[:space:]]*s\\.dependency[[:space:]]+[\"']Klaviyo(Swift|Location|Forms)[\"'],[[:space:]]*klaviyo_swift_version([[:space:]]+if[[:space:]]+ENV\\['KLAVIYO_INCLUDE_(LOCATION|FORMS)'\\][[:space:]]*!=[[:space:]]*'false')?[[:space:]]*$"
+# Mobile Inbox is opt-in, so its flag is true to include (the others are false to exclude). Same exact pin.
+podspec_inbox_ok="^[[:space:]]*s\\.dependency[[:space:]]+[\"']KlaviyoInbox[\"'],[[:space:]]*klaviyo_swift_version[[:space:]]+if[[:space:]]+ENV\\['KLAVIYO_INCLUDE_INBOX'\\][[:space:]]*==[[:space:]]*'true'[[:space:]]*$"
 while IFS= read -r line; do
   errors+=("klaviyo-react-native-sdk.podspec: Klaviyo CocoaPods dependency must be exactly pinned to klaviyo_swift_version: ${line}")
-done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"]" <(ruby_statements klaviyo-react-native-sdk.podspec) | grep -vE "$podspec_dep_ok" || true)
+done < <(grep -E "^[[:space:]]*s\.dependency[[:space:]]*\(?[[:space:]]*['\"]Klaviyo[A-Za-z]*['\"]" <(ruby_statements klaviyo-react-native-sdk.podspec) | grep -vE "$podspec_dep_ok" | grep -vE "$podspec_inbox_ok" || true)
 
 # Each spec that declares the native version must use an exactVersion requirement of a released version.
 for spec in klaviyo-react-native-sdk.podspec ios/klaviyo_extension_spm.rb; do
