@@ -12,6 +12,10 @@ import { InboxTestIDs } from './testIDs';
 interface InboxMessageRowProps {
   message: InboxMessage;
   onSetState: (messageId: string, state: InboxMessageStateChange) => void;
+  /** Record a click on the message, or on one of its buttons when `actionId` is given. */
+  onTrackClick: (messageId: string, actionId?: string) => void;
+  selected: boolean;
+  onToggleSelect: (messageId: string) => void;
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -31,9 +35,16 @@ function formatTime(ms: number | undefined): string | null {
  * current state.
  *
  * This is a validation row, not a customer inbox: it never opens the message's
- * destination or runs any of its actions.
+ * destination or runs any of its actions. Tapping the title or summary, or a
+ * button in the details, only records the click with `trackMessageClick`.
  */
-export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
+export function InboxMessageRow({
+  message,
+  onSetState,
+  onTrackClick,
+  selected,
+  onToggleSelect,
+}: InboxMessageRowProps) {
   const [showDetails, setShowDetails] = useState(false);
 
   const { isRead, isArchived } = message.state;
@@ -55,30 +66,55 @@ export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
       style={[styles.inboxMessageRow, rowStyle]}
       testID={InboxTestIDs.message(message.id)}
     >
-      <View style={styles.inboxMessageTitleRow}>
-        <View
-          style={[styles.inboxUnreadDot, isRead && styles.inboxUnreadDotHidden]}
-        />
-        <Text
-          style={[
-            styles.inboxMessageTitle,
-            !isRead && styles.inboxMessageTitleUnread,
-          ]}
-          numberOfLines={1}
-        >
-          {message.title ?? '(no title)'}
-        </Text>
-      </View>
-      {message.body !== undefined && message.body.length > 0 && (
-        <Text style={styles.inboxMessageBody} numberOfLines={2}>
-          {message.body}
-        </Text>
-      )}
+      <TouchableOpacity
+        onPress={() => onTrackClick(message.id)}
+        testID={InboxTestIDs.messageTap(message.id)}
+        accessibilityRole="button"
+        accessibilityHint="Tracks a click on this message"
+      >
+        <View style={styles.inboxMessageTitleRow}>
+          <View
+            style={[
+              styles.inboxUnreadDot,
+              isRead && styles.inboxUnreadDotHidden,
+            ]}
+          />
+          <Text
+            style={[
+              styles.inboxMessageTitle,
+              !isRead && styles.inboxMessageTitleUnread,
+            ]}
+            numberOfLines={1}
+          >
+            {message.title ?? '(no title)'}
+          </Text>
+        </View>
+        {message.body !== undefined && message.body.length > 0 && (
+          <Text style={styles.inboxMessageBody} numberOfLines={2}>
+            {message.body}
+          </Text>
+        )}
+      </TouchableOpacity>
       {received !== null && (
         <Text style={styles.inboxMessageTime}>{received}</Text>
       )}
 
       <View style={styles.inboxMessageActions}>
+        <TouchableOpacity
+          style={[
+            styles.inboxStateButton,
+            selected && styles.inboxFilterButtonActive,
+          ]}
+          onPress={() => onToggleSelect(message.id)}
+          testID={InboxTestIDs.selectToggle(message.id)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: selected }}
+          accessibilityLabel={selected ? 'Deselect' : 'Select'}
+        >
+          <Text style={styles.inboxStateButtonText}>
+            {selected ? 'Selected' : 'Select'}
+          </Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.inboxStateButton}
           onPress={() => onSetState(message.id, isRead ? 'unread' : 'read')}
@@ -116,7 +152,9 @@ export function InboxMessageRow({ message, onSetState }: InboxMessageRowProps) {
         </TouchableOpacity>
       </View>
 
-      {showDetails && <InboxMessageDetails message={message} />}
+      {showDetails && (
+        <InboxMessageDetails message={message} onTrackClick={onTrackClick} />
+      )}
     </View>
   );
 }
@@ -129,7 +167,13 @@ function describeBadge(badge: InboxBadge | undefined): string | undefined {
 }
 
 /** The raw SDK values, kept for validation and out of the way until asked for. */
-function InboxMessageDetails({ message }: { message: InboxMessage }) {
+function InboxMessageDetails({
+  message,
+  onTrackClick,
+}: {
+  message: InboxMessage;
+  onTrackClick: InboxMessageRowProps['onTrackClick'];
+}) {
   const rows = useMemo(() => {
     const entries: { label: string; value: string }[] = [];
     const add = (label: string, value: string | undefined | null) => {
@@ -196,6 +240,21 @@ function InboxMessageDetails({ message }: { message: InboxMessage }) {
           </Text>
         </View>
       ))}
+      {message.content.type === 'push' &&
+        message.content.actions.map((action) => (
+          <TouchableOpacity
+            key={action.id}
+            style={styles.inboxStateButton}
+            onPress={() => onTrackClick(message.id, action.id)}
+            testID={InboxTestIDs.actionClick(message.id, action.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Track a click on ${action.label}`}
+          >
+            <Text style={styles.inboxStateButtonText}>
+              Click: {action.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
     </View>
   );
 }

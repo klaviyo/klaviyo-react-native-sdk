@@ -34,6 +34,31 @@ export const InboxTestIDs = {
   UNREAD_BADGE: 'inbox_unread_badge',
   readFilter: (name: string) => `inbox_read_filter_${name}`,
   archiveFilter: (name: string) => `inbox_archive_filter_${name}`,
+  typesFilter: (name: string) => `inbox_types_filter_${name}`,
+
+  // Bulk actions
+  BULK_MARK_ALL_READ: 'inbox_bulk_mark_all_read_button',
+  BULK_ARCHIVE_ALL: 'inbox_bulk_archive_all_button',
+  BULK_UNARCHIVE_ALL: 'inbox_bulk_unarchive_all_button',
+  CLEAR_ALL: 'inbox_clear_all_button',
+  RESET_PROFILE: 'inbox_reset_profile_button',
+  SELECTED_MARK_READ: 'inbox_selected_mark_read_button',
+  SELECTED_ARCHIVE: 'inbox_selected_archive_button',
+
+  // Diagnostics: last call
+  LAST_CALL_NAME: 'inbox_last_call_name_text',
+  LAST_CALL_ARGS: 'inbox_last_call_args_text',
+  LAST_CALL_OUTCOME: 'inbox_last_call_outcome_text',
+  LAST_CALL_SHARE: 'inbox_last_call_share_button',
+
+  // Cursor tools
+  CURSOR_TOOLS_TOGGLE: 'inbox_cursor_tools_toggle',
+  CURSOR_VALUE: 'inbox_cursor_value_text',
+  CURSOR_SHARE: 'inbox_cursor_share_button',
+  CURSOR_INPUT: 'inbox_cursor_input',
+  CURSOR_FETCH: 'inbox_cursor_fetch_button',
+  CURSOR_SAVE: 'inbox_cursor_save_button',
+  CURSOR_RESUME: 'inbox_cursor_resume_button',
 
   // States
   STATE_NOTICE: 'inbox_state_notice',
@@ -45,6 +70,10 @@ export const InboxTestIDs = {
   readToggle: (id: string) => `inbox_read_toggle_${id}`,
   archiveToggle: (id: string) => `inbox_archive_toggle_${id}`,
   detailsToggle: (id: string) => `inbox_details_button_${id}`,
+  messageTap: (id: string) => `inbox_message_tap_${id}`,
+  selectToggle: (id: string) => `inbox_select_toggle_${id}`,
+  actionClick: (id: string, actionId: string) =>
+    `inbox_action_click_${id}_${actionId}`,
   details: (id: string) => `inbox_details_${id}`,
   pageHeader: (index: number) => `inbox_page_header_${index}`,
 

@@ -26,6 +26,7 @@ import {
   type InboxFilter,
   type InboxPage,
   type InboxPageOptions,
+  type InboxTypesOptions,
   type InboxMessageStateChange,
   INBOX_CHANGED_EVENT,
   InboxError,
@@ -37,6 +38,8 @@ import {
   validateInboxFilterUpdate,
   validateInboxIdsUpdate,
   validateInboxPageOptions,
+  validateInboxTypesOptions,
+  normalizeInboxTypes,
   validateInboxStateUpdate,
 } from './Inbox';
 import { NativeEventEmitter, NativeModules } from 'react-native';
@@ -380,6 +383,9 @@ export const Klaviyo: KlaviyoInterface = {
                 ...(options.pageSize !== undefined && {
                   pageSize: clampInboxPageSize(options.pageSize),
                 }),
+                ...(options.types !== undefined && {
+                  types: normalizeInboxTypes(options.types),
+                }),
               }
             : null
         )
@@ -388,7 +394,7 @@ export const Klaviyo: KlaviyoInterface = {
       throw toInboxError(error);
     }
   },
-  async fetchUnreadCount(): Promise<number> {
+  async fetchUnreadCount(options?: InboxTypesOptions): Promise<number> {
     if (!isInboxAvailable()) {
       throw new InboxError(
         InboxErrorCode.Unavailable,
@@ -396,8 +402,15 @@ export const Klaviyo: KlaviyoInterface = {
       );
     }
 
+    const optionsError = validateInboxTypesOptions(options);
+    if (optionsError !== null) {
+      throw new TypeError(`[Klaviyo] ${optionsError}`);
+    }
+
     try {
-      return await KlaviyoReactNativeSdk.fetchInboxUnreadCount();
+      return await KlaviyoReactNativeSdk.fetchInboxUnreadCount(
+        normalizeInboxTypes(options?.types)
+      );
     } catch (error) {
       throw toInboxError(error);
     }
@@ -473,7 +486,8 @@ export const Klaviyo: KlaviyoInterface = {
       return await KlaviyoReactNativeSdk.updateInboxMessageStates(
         state,
         filter.readFilter,
-        filter.archiveFilter
+        filter.archiveFilter,
+        normalizeInboxTypes(filter.types)
       );
     } catch (nativeError) {
       throw toInboxError(nativeError);
@@ -503,7 +517,7 @@ export const Klaviyo: KlaviyoInterface = {
       throw toInboxError(nativeError);
     }
   },
-  async clearAll(): Promise<number> {
+  async clearAll(options?: InboxTypesOptions): Promise<number> {
     if (!isInboxAvailable()) {
       throw new InboxError(
         InboxErrorCode.Unavailable,
@@ -511,8 +525,15 @@ export const Klaviyo: KlaviyoInterface = {
       );
     }
 
+    const optionsError = validateInboxTypesOptions(options);
+    if (optionsError !== null) {
+      throw new TypeError(`[Klaviyo] ${optionsError}`);
+    }
+
     try {
-      return await KlaviyoReactNativeSdk.clearInbox();
+      return await KlaviyoReactNativeSdk.clearInbox(
+        normalizeInboxTypes(options?.types)
+      );
     } catch (nativeError) {
       throw toInboxError(nativeError);
     }
@@ -621,6 +642,7 @@ export type {
   InboxPage,
   InboxPageOptions,
   InboxPushContent,
+  InboxTypesOptions,
   InboxUnknownContent,
   KlaviyoInboxApi,
 } from './Inbox';
