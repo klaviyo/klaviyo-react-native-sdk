@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import {
   act,
   fireEvent,
@@ -18,7 +19,15 @@ import { InboxTestIDs } from '../testIDs';
 // A controllable fake of the wrapper's public inbox surface. The screen may
 // only use these calls, so anything else is not mocked on purpose.
 const mockFetchPage = jest.fn<Promise<InboxPage>, [unknown]>();
-const mockFetchUnreadCount = jest.fn<Promise<number>, []>();
+const mockFetchUnreadCount = jest.fn<Promise<number>, [unknown]>();
+const mockUpdateMessageStates = jest.fn<Promise<number>, [string, unknown]>();
+const mockTrackMessageClick = jest.fn<Promise<boolean>, [string, unknown]>();
+const mockUpdateMessageStatesByIds = jest.fn<
+  Promise<number>,
+  [string, unknown]
+>();
+const mockResetProfile = jest.fn();
+const mockClearAll = jest.fn<Promise<number>, [unknown]>();
 const mockUpdateMessageState = jest.fn<Promise<boolean>, [string, string]>();
 const mockSubscribe = jest.fn((_handler: () => void) => {
   return () => {
@@ -38,9 +47,24 @@ jest.mock(
     },
     InboxReadFilter: { All: 'all', Unread: 'unread', Read: 'read' },
     InboxArchiveFilter: { Active: 'active', Archived: 'archived', All: 'all' },
+    // Same shape as the SDK's: `types` is left out when it is undefined.
+    InboxFilter: {
+      where: (readFilter: string, archiveFilter: string, types?: string[]) =>
+        types === undefined
+          ? { readFilter, archiveFilter }
+          : { readFilter, archiveFilter, types },
+    },
     Klaviyo: {
       fetchPage: (options: unknown) => mockFetchPage(options),
-      fetchUnreadCount: () => mockFetchUnreadCount(),
+      fetchUnreadCount: (options: unknown) => mockFetchUnreadCount(options),
+      updateMessageStates: (state: string, filter: unknown) =>
+        mockUpdateMessageStates(state, filter),
+      clearAll: (options: unknown) => mockClearAll(options),
+      trackMessageClick: (id: string, options: unknown) =>
+        mockTrackMessageClick(id, options),
+      updateMessageStatesByIds: (state: string, ids: unknown) =>
+        mockUpdateMessageStatesByIds(state, ids),
+      resetProfile: () => mockResetProfile(),
       updateMessageState: (id: string, state: string) =>
         mockUpdateMessageState(id, state),
       subscribe: (handler: () => void) => mockSubscribe(handler),
@@ -79,6 +103,10 @@ function pushContent(
     ...overrides,
   };
 }
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -453,5 +481,313 @@ describe('InboxScreen', () => {
     expect(details).toHaveTextContent(/rawType/);
     expect(details).toHaveTextContent(/coupon/);
     expect(details).toHaveTextContent(/SAVE10/);
+  });
+  it('sends the chosen types to the page, count, bulk and clear calls', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+    mockUpdateMessageStates.mockResolvedValue(3);
+    mockClearAll.mockResolvedValue(2);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+    await render(<InboxScreen />);
+    await screen.findByTestId(InboxTestIDs.message('msg-1'));
+    // "All" leaves types out, so every type matches.
+    expect(mockFetchPage.mock.calls[0]?.[0]).toMatchObject({
+      types: undefined,
+    });
+    expect(mockFetchUnreadCount).toHaveBeenLastCalledWith(undefined);
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.typesFilter('push')));
+    await waitFor(() =>
+      expect(mockFetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ types: ['push'] })
+      )
+    );
+    await waitFor(() =>
+      expect(mockFetchUnreadCount).toHaveBeenLastCalledWith({
+        types: ['push'],
+      })
+    );
+    expect(mockFetchPage.mock.calls.at(-1)?.[0]).not.toHaveProperty('cursor');
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.BULK_ARCHIVE_ALL));
+    await waitFor(() =>
+      expect(mockUpdateMessageStates).toHaveBeenCalledWith('archived', {
+        readFilter: 'all',
+        archiveFilter: 'active',
+        types: ['push'],
+      })
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent('Marked 3 messages archived.');
+
+    // Clear all asks first, and only the confirm button clears.
+    fireEvent.press(screen.getByTestId(InboxTestIDs.CLEAR_ALL));
+    expect(mockClearAll).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0]?.[2];
+    buttons?.find((button) => button.style === 'destructive')?.onPress?.();
+    await waitFor(() =>
+      expect(mockClearAll).toHaveBeenCalledWith({ types: ['push'] })
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent('Removed 2 messages.');
+  });
+
+  it('sends an empty types array for None', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [] });
+    mockUpdateMessageStates.mockResolvedValue(0);
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.typesFilter('none'))
+    );
+    await waitFor(() =>
+      expect(mockFetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ types: [] })
+      )
+    );
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.BULK_MARK_ALL_READ));
+    await waitFor(() =>
+      expect(mockUpdateMessageStates).toHaveBeenCalledWith('read', {
+        readFilter: 'all',
+        archiveFilter: 'active',
+        types: [],
+      })
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent('Marked 0 messages read.');
+  });
+
+  it('unarchives the archived messages', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [] });
+    mockUpdateMessageStates.mockResolvedValue(1);
+
+    await render(<InboxScreen />);
+    fireEvent.press(await screen.findByTestId(InboxTestIDs.BULK_UNARCHIVE_ALL));
+
+    await waitFor(() =>
+      expect(mockUpdateMessageStates).toHaveBeenCalledWith('unarchived', {
+        readFilter: 'all',
+        archiveFilter: 'archived',
+      })
+    );
+  });
+  it('tracks a click on a message and on one of its buttons', async () => {
+    mockFetchPage.mockResolvedValue({
+      messages: [
+        message({
+          content: pushContent({
+            actions: [
+              {
+                id: 'a1',
+                label: 'Open',
+                destination: { type: 'open_app' },
+              },
+            ],
+          }),
+        }),
+      ],
+    });
+    mockTrackMessageClick.mockResolvedValue(true);
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.messageTap('msg-1'))
+    );
+    await waitFor(() =>
+      expect(mockTrackMessageClick).toHaveBeenLastCalledWith('msg-1', undefined)
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent('Click tracked on msg-1.');
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.detailsToggle('msg-1')));
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.actionClick('msg-1', 'a1'))
+    );
+    await waitFor(() =>
+      expect(mockTrackMessageClick).toHaveBeenLastCalledWith('msg-1', {
+        actionId: 'a1',
+      })
+    );
+  });
+
+  it('says so when a click is not tracked', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+    mockTrackMessageClick.mockResolvedValue(false);
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.messageTap('msg-1'))
+    );
+
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent(/Click not tracked/);
+  });
+
+  it('changes the selected messages by ID and unticks them', async () => {
+    mockFetchPage.mockResolvedValue({
+      messages: [message(), message({ id: 'msg-2' })],
+    });
+    mockUpdateMessageStatesByIds.mockResolvedValue(2);
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.selectToggle('msg-1'))
+    );
+    await screen.findByText('Mark 1 selected read');
+    fireEvent.press(screen.getByTestId(InboxTestIDs.selectToggle('msg-2')));
+    fireEvent.press(await screen.findByText('Mark 2 selected read'));
+
+    await waitFor(() =>
+      expect(mockUpdateMessageStatesByIds).toHaveBeenCalledWith('read', [
+        'msg-1',
+        'msg-2',
+      ])
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent('Marked 2 of 2 selected messages read.');
+    await waitFor(() =>
+      expect(screen.queryByTestId(InboxTestIDs.SELECTED_MARK_READ)).toBeNull()
+    );
+  });
+
+  it('keeps the last call and its error code in Diagnostics', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+    mockUpdateMessageState.mockRejectedValue(
+      new MockInboxError('INBOX_STORAGE_FAILURE', 'disk full')
+    );
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.readToggle('msg-1'))
+    );
+    await screen.findByTestId(InboxTestIDs.STATE_NOTICE);
+    fireEvent.press(screen.getByTestId(InboxTestIDs.DIAGNOSTICS_TOGGLE));
+
+    expect(
+      await screen.findByTestId(InboxTestIDs.LAST_CALL_NAME)
+    ).toHaveTextContent('updateMessageState');
+    expect(screen.getByTestId(InboxTestIDs.LAST_CALL_ARGS)).toHaveTextContent(
+      '["msg-1","read"]'
+    );
+    expect(
+      screen.getByTestId(InboxTestIDs.LAST_CALL_OUTCOME)
+    ).toHaveTextContent('error INBOX_STORAGE_FAILURE: disk full');
+  });
+
+  it('rejects a saved cursor once the types have changed', async () => {
+    mockFetchPage.mockResolvedValue({
+      messages: [message()],
+      nextCursor: 'cursor-2',
+    });
+
+    await render(<InboxScreen />);
+    await screen.findByTestId(InboxTestIDs.message('msg-1'));
+    fireEvent.press(screen.getByTestId(InboxTestIDs.CURSOR_TOOLS_TOGGLE));
+    fireEvent.press(await screen.findByTestId(InboxTestIDs.CURSOR_SAVE));
+    await screen.findByText('Cursor saved with the current filters and types.');
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.typesFilter('push')));
+    await waitFor(() =>
+      expect(mockFetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ types: ['push'] })
+      )
+    );
+
+    // The SDK would reject the cursor under the new types.
+    mockFetchPage.mockRejectedValueOnce(
+      new MockInboxError('INBOX_INVALID_CURSOR', 'cursor is stale')
+    );
+    fireEvent.press(screen.getByTestId(InboxTestIDs.CURSOR_RESUME));
+
+    await waitFor(() =>
+      expect(mockFetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cursor: 'cursor-2', types: ['push'] })
+      )
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent(/INBOX_INVALID_CURSOR/);
+  });
+
+  it('fetches with a pasted cursor without changing the list', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+
+    await render(<InboxScreen />);
+    await screen.findByTestId(InboxTestIDs.message('msg-1'));
+    fireEvent.press(screen.getByTestId(InboxTestIDs.CURSOR_TOOLS_TOGGLE));
+    await screen.findByTestId(InboxTestIDs.CURSOR_INPUT);
+    fireEvent.changeText(
+      await screen.findByTestId(InboxTestIDs.CURSOR_INPUT),
+      'abc'
+    );
+    await screen.findByDisplayValue('abc');
+    fireEvent.press(screen.getByTestId(InboxTestIDs.CURSOR_FETCH));
+
+    await waitFor(() =>
+      expect(mockFetchPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cursor: 'abc' })
+      )
+    );
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent('Cursor accepted: 1 message, last page.');
+    expect(screen.getByTestId(InboxTestIDs.message('msg-1'))).toBeTruthy();
+  });
+
+  it('resets the profile only after a confirm', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [] });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+    await render(<InboxScreen />);
+    fireEvent.press(await screen.findByTestId(InboxTestIDs.RESET_PROFILE));
+    expect(mockResetProfile).not.toHaveBeenCalled();
+
+    alert.mock.calls[0]?.[2]
+      ?.find((button) => button.style === 'destructive')
+      ?.onPress?.();
+
+    await waitFor(() => expect(mockResetProfile).toHaveBeenCalledTimes(1));
+    expect(
+      await screen.findByTestId(InboxTestIDs.STATE_NOTICE)
+    ).toHaveTextContent(/Profile reset/);
+  });
+  it('archives the selected messages by ID', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+    mockUpdateMessageStatesByIds.mockResolvedValue(1);
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.selectToggle('msg-1'))
+    );
+    fireEvent.press(await screen.findByText('Archive 1 selected'));
+
+    await waitFor(() =>
+      expect(mockUpdateMessageStatesByIds).toHaveBeenCalledWith('archived', [
+        'msg-1',
+      ])
+    );
+  });
+
+  it('unticks the selection when the types change', async () => {
+    mockFetchPage.mockResolvedValue({ messages: [message()] });
+
+    await render(<InboxScreen />);
+    fireEvent.press(
+      await screen.findByTestId(InboxTestIDs.selectToggle('msg-1'))
+    );
+    await screen.findByText('Mark 1 selected read');
+
+    fireEvent.press(screen.getByTestId(InboxTestIDs.typesFilter('push')));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId(InboxTestIDs.SELECTED_MARK_READ)).toBeNull()
+    );
   });
 });

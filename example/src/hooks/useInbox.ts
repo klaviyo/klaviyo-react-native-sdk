@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import {
   Klaviyo,
+  InboxArchiveFilter,
   InboxError,
   InboxErrorCode,
+  InboxFilter,
+  InboxReadFilter,
   type InboxMessageStateChange,
   type InboxPage,
   type InboxPageOptions,
@@ -18,6 +21,7 @@ import {
   flattenPages,
   withNextPage,
   withPages,
+  typesFor,
   type InboxFilters,
   type InboxPagesState,
 } from '../inbox/pages';
@@ -33,18 +37,38 @@ function fireAndForget(promise: Promise<void>): void {
   });
 }
 
-/** A human message for an inbox failure, matching the native test apps' wording. */
+/** A human message for an inbox failure. An `InboxError` shows its stable code, such as `INBOX_INVALID_CURSOR`. */
 export function describeInboxError(error: unknown): string {
   if (error instanceof InboxError) {
     if (error.code === InboxErrorCode.Unavailable) {
       return 'The native Inbox module is not included in this build.';
     }
-    return `${error.name}: ${error.message}`;
+    return `${error.name} ${error.code}: ${error.message}`;
   }
   if (error instanceof Error) {
     return error.message;
   }
   return String(error);
+}
+
+/** The latest user-started SDK call, kept for the Diagnostics section. */
+export interface InboxCallRecord {
+  name: string;
+  args: string;
+  /** `ok: <result>` or `error <code>: <message>`. */
+  outcome: string;
+  at: number;
+}
+
+/** A cursor kept to resume from, with the filters it was issued under. */
+export interface SavedCursor {
+  cursor: string;
+  filters: InboxFilters;
+}
+
+function stringify(value: unknown): string {
+  const text = JSON.stringify(value);
+  return text === undefined ? '' : text.slice(0, 300);
 }
 
 export interface InboxState {
@@ -60,6 +84,10 @@ export interface InboxState {
   stateNotice: string | null;
   changeSignalCount: number;
   lastChangeAt: number | null;
+  lastCall: InboxCallRecord | null;
+  /** IDs ticked for the by-ID bulk call. */
+  selectedIds: readonly string[];
+  savedCursor: SavedCursor | null;
 }
 
 const INITIAL_STATE: InboxState = {
@@ -73,11 +101,15 @@ const INITIAL_STATE: InboxState = {
   stateNotice: null,
   changeSignalCount: 0,
   lastChangeAt: null,
+  lastCall: null,
+  selectedIds: [],
+  savedCursor: null,
 };
 
 /**
  * Drives the Inbox screen from the wrapper's public inbox API only: `fetchPage`,
- * `fetchUnreadCount`, `updateMessageState` and `subscribe`. A build without the native Inbox
+ * `fetchUnreadCount`, `updateMessageState`, `updateMessageStates`, `updateMessageStatesByIds`, `clearAll`, `trackMessageClick`,
+ * `resetProfile` and `subscribe`. A build without the native Inbox
  * module is detected from the `INBOX_UNAVAILABLE` rejection of the first fetch.
  *
  * A fetch with no cursor replaces the pages (a refresh); a fetch with a cursor
@@ -101,16 +133,53 @@ export function useInbox() {
   const nextCursorRef = useRef<string | null>(null);
   const isLoadingRef = useRef(false);
   const loadedPageCountRef = useRef(0);
+  const selectedIdsRef = useRef<readonly string[]>([]);
+  const savedCursorRef = useRef<SavedCursor | null>(null);
 
   filtersRef.current = state.filters;
   pageSizeRef.current = state.pageSize;
   nextCursorRef.current = state.pages.nextCursor;
   isLoadingRef.current = state.isLoading;
   loadedPageCountRef.current = state.pages.pages.length;
+  selectedIdsRef.current = state.selectedIds;
+  savedCursorRef.current = state.savedCursor;
+
+  /**
+   * Run a user-started SDK call and keep what it was given and what came back, success or failure,
+   * for the Diagnostics section. The call's own result or error still reaches the caller.
+   */
+  const record = useCallback(
+    async <T>(
+      name: string,
+      args: unknown,
+      run: () => Promise<T>,
+      summarize: (result: T) => unknown = (result) => result
+    ): Promise<T> => {
+      let outcome = '';
+      try {
+        const result = await run();
+        outcome = `ok: ${stringify(summarize(result))}`;
+        return result;
+      } catch (error) {
+        const code = error instanceof InboxError ? error.code : 'unknown';
+        outcome = `error ${code}: ${error instanceof Error ? error.message : String(error)}`;
+        throw error;
+      } finally {
+        setState((prev) => ({
+          ...prev,
+          lastCall: { name, args: stringify(args), outcome, at: Date.now() },
+        }));
+      }
+    },
+    []
+  );
 
   const refreshUnreadCount = useCallback(async () => {
     try {
-      const count = await Klaviyo.fetchUnreadCount();
+      const types = typesFor(filtersRef.current.types);
+      const count = await Klaviyo.fetchUnreadCount(
+        types === undefined ? undefined : { types }
+      );
       setState((prev) =>
         prev.unreadCount === count ? prev : { ...prev, unreadCount: count }
       );
@@ -136,6 +205,7 @@ export function useInbox() {
         pageSize: pageSizeRef.current,
         readFilter: filtersRef.current.read,
         archiveFilter: filtersRef.current.archive,
+        types: typesFor(filtersRef.current.types),
       };
       setState((prev) => ({
         ...prev,
@@ -157,6 +227,10 @@ export function useInbox() {
         setState((prev) => ({
           ...prev,
           pages: withPages(fetched),
+          // A reload can drop messages from view, so keep only the ticked IDs still on screen.
+          selectedIds: prev.selectedIds.filter((id) =>
+            fetched.some((page) => page.messages.some((m) => m.id === id))
+          ),
           isLoading: false,
         }));
         // The unread count is independent of the page filters, so refresh it too.
@@ -198,6 +272,7 @@ export function useInbox() {
       cursor,
       readFilter: filtersRef.current.read,
       archiveFilter: filtersRef.current.archive,
+      types: typesFor(filtersRef.current.types),
     };
     setState((prev) => ({ ...prev, isLoading: true, errorMessage: null }));
     try {
@@ -234,7 +309,12 @@ export function useInbox() {
       // The pages and cursor were issued under the old filters. Drop them now, so a failed
       // replacement fetch cannot leave a cursor that Load next page would send with the new filters.
       nextCursorRef.current = null;
-      setState((prev) => ({ ...prev, filters: next, pages: EMPTY_PAGES }));
+      setState((prev) => ({
+        ...prev,
+        filters: next,
+        pages: EMPTY_PAGES,
+        selectedIds: [],
+      }));
       fireAndForget(fetchFirstPage());
     },
     [fetchFirstPage]
@@ -249,7 +329,11 @@ export function useInbox() {
   const updateMessageState = useCallback(
     async (messageId: string, next: InboxMessageStateChange) => {
       try {
-        const exists = await Klaviyo.updateMessageState(messageId, next);
+        const exists = await record(
+          'updateMessageState',
+          [messageId, next],
+          () => Klaviyo.updateMessageState(messageId, next)
+        );
         setState((prev) => ({
           ...prev,
           stateNotice: exists
@@ -266,8 +350,244 @@ export function useInbox() {
         }));
       }
     },
-    [reloadLoadedPages]
+    [reloadLoadedPages, record]
   );
+
+  /** Apply `next` to every message in the read and archive states given, within the chosen types. */
+  const bulkUpdate = useCallback(
+    async (
+      next: InboxMessageStateChange,
+      read: InboxReadFilter,
+      archive: InboxArchiveFilter
+    ) => {
+      try {
+        const filter = InboxFilter.where(
+          read,
+          archive,
+          typesFor(filtersRef.current.types)
+        );
+        const changed = await record(
+          'updateMessageStates',
+          [next, filter],
+          () => Klaviyo.updateMessageStates(next, filter)
+        );
+        setState((prev) => ({
+          ...prev,
+          stateNotice: `Marked ${changed} ${
+            changed === 1 ? 'message' : 'messages'
+          } ${next}.`,
+        }));
+        await reloadLoadedPages();
+      } catch (error) {
+        setState((prev) => ({
+          ...prev,
+          stateNotice: describeInboxError(error),
+        }));
+      }
+    },
+    [reloadLoadedPages, record]
+  );
+
+  const markAllRead = useCallback(
+    () => bulkUpdate('read', InboxReadFilter.All, InboxArchiveFilter.Active),
+    [bulkUpdate]
+  );
+  const archiveAll = useCallback(
+    () =>
+      bulkUpdate('archived', InboxReadFilter.All, InboxArchiveFilter.Active),
+    [bulkUpdate]
+  );
+  const unarchiveAll = useCallback(
+    () =>
+      bulkUpdate(
+        'unarchived',
+        InboxReadFilter.All,
+        InboxArchiveFilter.Archived
+      ),
+    [bulkUpdate]
+  );
+
+  const doClearAll = useCallback(async () => {
+    try {
+      const types = typesFor(filtersRef.current.types);
+      const options = types === undefined ? undefined : { types };
+      const removed = await record('clearAll', [options], () =>
+        Klaviyo.clearAll(options)
+      );
+      setState((prev) => ({
+        ...prev,
+        selectedIds: [],
+        stateNotice: `Removed ${removed} ${
+          removed === 1 ? 'message' : 'messages'
+        }.`,
+      }));
+      await reloadLoadedPages();
+    } catch (error) {
+      setState((prev) => ({
+        ...prev,
+        stateNotice: describeInboxError(error),
+      }));
+    }
+  }, [reloadLoadedPages, record]);
+
+  /** Ask first: clearing removes messages from this device for good. */
+  const clearAll = useCallback(() => {
+    Alert.alert(
+      'Clear all messages?',
+      'This removes the messages of the chosen types from this device. It cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear all',
+          style: 'destructive',
+          onPress: () => fireAndForget(doClearAll()),
+        },
+      ]
+    );
+  }, [doClearAll]);
+
+  /** Record a click on a message, or on one of its buttons when `actionId` is given. */
+  const trackClick = useCallback(
+    async (messageId: string, actionId?: string) => {
+      const options = actionId === undefined ? undefined : { actionId };
+      try {
+        const tracked = await record(
+          'trackMessageClick',
+          [messageId, options],
+          () => Klaviyo.trackMessageClick(messageId, options)
+        );
+        setState((prev) => ({
+          ...prev,
+          stateNotice: tracked
+            ? `Click tracked on ${messageId}${actionId === undefined ? '' : `, action ${actionId}`}.`
+            : `Click not tracked: ${messageId} ${actionId === undefined ? 'is not on this device' : `or its action ${actionId} was not found`}, or the SDK is not initialized.`,
+        }));
+      } catch (error) {
+        setState((prev) => ({
+          ...prev,
+          stateNotice: describeInboxError(error),
+        }));
+      }
+    },
+    [record]
+  );
+
+  const toggleSelected = useCallback((messageId: string) => {
+    setState((prev) => ({
+      ...prev,
+      selectedIds: prev.selectedIds.includes(messageId)
+        ? prev.selectedIds.filter((id) => id !== messageId)
+        : [...prev.selectedIds, messageId],
+    }));
+  }, []);
+
+  /** Apply `next` to the ticked messages in one call, then untick them. */
+  const updateSelected = useCallback(
+    async (next: InboxMessageStateChange) => {
+      const ids = [...selectedIdsRef.current];
+      try {
+        const changed = await record(
+          'updateMessageStatesByIds',
+          [next, ids],
+          () => Klaviyo.updateMessageStatesByIds(next, ids)
+        );
+        setState((prev) => ({
+          ...prev,
+          selectedIds: [],
+          stateNotice: `Marked ${changed} of ${ids.length} selected ${
+            ids.length === 1 ? 'message' : 'messages'
+          } ${next}.`,
+        }));
+        await reloadLoadedPages();
+      } catch (error) {
+        setState((prev) => ({
+          ...prev,
+          stateNotice: describeInboxError(error),
+        }));
+      }
+    },
+    [reloadLoadedPages, record]
+  );
+
+  /**
+   * Fetch one page with `cursor` under the current filters and types, and report it without
+   * changing the list. A cursor issued under other filters or types fails with
+   * `INBOX_INVALID_CURSOR`, which is the stale-cursor check.
+   */
+  const probeCursor = useCallback(
+    async (cursor: string) => {
+      const options: InboxPageOptions = {
+        pageSize: pageSizeRef.current,
+        cursor,
+        readFilter: filtersRef.current.read,
+        archiveFilter: filtersRef.current.archive,
+        types: typesFor(filtersRef.current.types),
+      };
+      try {
+        const page = await record(
+          'fetchPage (cursor probe)',
+          [options],
+          () => Klaviyo.fetchPage(options),
+          (result) => ({
+            messages: result.messages.length,
+            nextCursor: result.nextCursor ?? null,
+          })
+        );
+        setState((prev) => ({
+          ...prev,
+          stateNotice: `Cursor accepted: ${page.messages.length} ${
+            page.messages.length === 1 ? 'message' : 'messages'
+          }${page.nextCursor === undefined ? ', last page' : ''}.`,
+        }));
+      } catch (error) {
+        setState((prev) => ({
+          ...prev,
+          stateNotice: describeInboxError(error),
+        }));
+      }
+    },
+    [record]
+  );
+
+  const saveCursor = useCallback(() => {
+    const cursor = nextCursorRef.current;
+    if (cursor === null) return;
+    setState((prev) => ({
+      ...prev,
+      savedCursor: { cursor, filters: prev.filters },
+      stateNotice: 'Cursor saved with the current filters and types.',
+    }));
+  }, []);
+
+  const resumeSavedCursor = useCallback(async () => {
+    const saved = savedCursorRef.current;
+    if (saved !== null) await probeCursor(saved.cursor);
+  }, [probeCursor]);
+
+  /** Clear the profile, which also clears the inbox, then reload so the empty state shows. */
+  const resetProfile = useCallback(() => {
+    Alert.alert(
+      'Reset profile?',
+      'This clears the profile identifiers and removes the inbox messages of every company from this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset profile',
+          style: 'destructive',
+          onPress: () => {
+            Klaviyo.resetProfile();
+            setState((prev) => ({
+              ...prev,
+              selectedIds: [],
+              stateNotice:
+                'Profile reset. Try the bulk actions and Clear all against the empty inbox.',
+            }));
+            fireAndForget(reloadLoadedPages());
+          },
+        },
+      ]
+    );
+  }, [reloadLoadedPages]);
 
   const clearStateNotice = useCallback(() => {
     setState((prev) =>
@@ -323,6 +643,17 @@ export function useInbox() {
     setFilters,
     setPageSize,
     updateMessageState,
+    markAllRead,
+    archiveAll,
+    unarchiveAll,
+    clearAll,
+    trackClick,
+    toggleSelected,
+    updateSelected,
+    probeCursor,
+    saveCursor,
+    resumeSavedCursor,
+    resetProfile,
     clearStateNotice,
   };
 }

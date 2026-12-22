@@ -6,6 +6,7 @@ import {
   MAX_PAGE_SIZE,
   MIN_PAGE_SIZE,
   pagesSummary,
+  typesFor,
   withFirstPage,
   withNextPage,
   withPages,
@@ -85,20 +86,20 @@ describe('filtersEqual', () => {
   it('compares both filters', () => {
     expect(
       filtersEqual(
-        { read: 'all', archive: 'active' },
-        { read: 'all', archive: 'active' }
+        { read: 'all', archive: 'active', types: 'all' },
+        { read: 'all', archive: 'active', types: 'all' }
       )
     ).toBe(true);
     expect(
       filtersEqual(
-        { read: 'all', archive: 'active' },
-        { read: 'unread', archive: 'active' }
+        { read: 'all', archive: 'active', types: 'all' },
+        { read: 'unread', archive: 'active', types: 'all' }
       )
     ).toBe(false);
     expect(
       filtersEqual(
-        { read: 'all', archive: 'active' },
-        { read: 'all', archive: 'all' }
+        { read: 'all', archive: 'active', types: 'all' },
+        { read: 'all', archive: 'all', types: 'all' }
       )
     ).toBe(false);
   });
@@ -146,5 +147,24 @@ describe('withPages', () => {
 
   it('is the empty state when nothing was fetched', () => {
     expect(withPages([])).toBe(EMPTY_PAGES);
+  });
+});
+
+describe('typesFor', () => {
+  it('leaves types out for All and sends an empty list for None', () => {
+    expect(typesFor('all')).toBeUndefined();
+    expect(typesFor('none')).toEqual([]);
+    expect(typesFor('push')).toEqual(['push']);
+    expect(typesFor('unknown')).toEqual(['unknown']);
+  });
+
+  it('tells filters with different types apart', () => {
+    const base = { read: 'all', archive: 'active' } as const;
+    expect(
+      filtersEqual({ ...base, types: 'all' }, { ...base, types: 'push' })
+    ).toBe(false);
+    expect(
+      filtersEqual({ ...base, types: 'none' }, { ...base, types: 'none' })
+    ).toBe(true);
   });
 });
