@@ -141,8 +141,8 @@ no member spec no longer keeps constructors. Debug builds hide this.
 3. When something is stripped, add a keep rule with a member spec to `android/consumer-rules.pro`, with a short comment
    saying what it keeps and the symptom without it, like the existing `WorkDatabase_Impl` rule.
 
-Known cases: `androidx.work.impl.WorkDatabase_Impl` (MAGE-1199) and `com.klaviyo.inbox.InboxDatabase_Impl`
-(MAGE-2005, kept on `feat/mobile-inbox` until the native fix ships).
+Known cases: `androidx.work.impl.WorkDatabase_Impl` (MAGE-1199, kept in `android/consumer-rules.pro`) and
+`com.klaviyo.inbox.InboxDatabase_Impl` (MAGE-2005, native fix in progress).
 
 ## UI test IDs
 
