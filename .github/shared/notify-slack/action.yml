@@ -11,7 +11,7 @@ inputs:
     required: false
     default: C08HFEC8W9W
   status:
-    description: "One of pending, success, failure, stopped, warning, info. Selects the emoji."
+    description: 'One of pending, success, failure, stopped, warning, info. Selects the emoji.'
     required: false
     default: info
   title:
@@ -22,7 +22,7 @@ inputs:
     required: false
     default: ''
   fields:
-    description: "Optional newline-separated `Label: value` lines, rendered as two-column fields. Values are shown as plain text."
+    description: 'Optional newline-separated `Label: value` lines, rendered as two-column fields. Values are shown as plain text.'
     required: false
     default: ''
   links:
@@ -82,7 +82,7 @@ runs:
     - id: slack
       if: steps.build.outputs.skip != 'true'
       continue-on-error: true
-      uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+      uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
       with:
         method: ${{ steps.build.outputs.method }}
         token: ${{ inputs.token }}
