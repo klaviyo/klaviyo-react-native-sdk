@@ -39,3 +39,15 @@
 # cannot see, so without this rule a minified build would strip it. Inert in a default build, where
 # the class does not exist.
 -keep class com.klaviyoreactnativesdk.InboxBridgeImpl { <init>(); }
+
+# Mobile Inbox's Room database, from klaviyo-android-sdk:inbox. Room's own rule has no member
+# spec, so on AGP 9 R8 strips this constructor. Without this rule, minified release builds
+# display inbox pushes but never store them, and the inbox stays empty:
+#
+#   E KlaviyoInboxRepository: java.lang.NoSuchMethodException: com.klaviyo.inbox.InboxDatabase_Impl.<init> []
+#
+# Inert in a build without the inbox module. Delete it once klaviyo-android-sdk:inbox carries
+# the rule and this wrapper's SDK pin is bumped to that release.
+#
+# Tracked: MAGE-2005 (klaviyo-android-sdk)
+-keep class com.klaviyo.inbox.InboxDatabase_Impl { <init>(); }
