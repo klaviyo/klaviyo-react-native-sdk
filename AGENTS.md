@@ -126,6 +126,23 @@ Release builds must pin released versions from GitHub: `.github/scripts/check-na
 or local-path pin, on any Klaviyo CocoaPods dependency other than exact pins, and when the example Podfile opts in to
 Swift Package Manager.
 
+#### Checking minified Android builds before a release
+
+Before a release, check that new or changed Android code (this bridge and the native SDK modules it pulls in) survives
+minification on both AGP 8 and AGP 9. AGP 9 sets `android.r8.strictFullModeForKeepRules=true`, so a `-keep` rule with
+no member spec no longer keeps constructors. Debug builds hide this.
+
+1. Build a minified release of the example (set `enableProguardInReleaseBuilds = true` in
+   `example/android/app/build.gradle`) on each AGP version. The example uses React Native's AGP 8.12.0, so it can't show
+   the AGP 9 case: for AGP 9, pin a 9.x version on the `com.android.tools.build:gradle` classpath line in
+   `example/android/build.gradle`, with a Gradle wrapper it accepts. Don't commit either change.
+2. Exercise the new feature, then grep logcat for `NoSuchMethodException`, `ClassNotFoundException` and
+   `Failed to create an instance`.
+3. When something is stripped, add a keep rule with a member spec to `android/consumer-rules.pro`, e.g.
+   `-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }`.
+
+Known cases: `androidx.work.impl.WorkDatabase_Impl` (MAGE-1199) and `com.klaviyo.inbox.InboxDatabase_Impl` (MAGE-2005).
+
 ## UI test IDs
 
 - Give every new interactive or asserted-on control a snake_case test ID: `testID` here (iOS `accessibilityIdentifier`, Flutter `Semantics(identifier:)` + `ValueKey`, Android `Modifier.testTag`), e.g. `push_request_permission_button`.
