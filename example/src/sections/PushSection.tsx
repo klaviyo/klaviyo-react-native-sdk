@@ -1,3 +1,4 @@
+import Clipboard from '@react-native-clipboard/clipboard';
 import { Platform, Text, View } from 'react-native';
 
 import { usePush } from '../hooks/usePush';
@@ -56,6 +57,7 @@ export function PushSection() {
                 !push.pushToken && styles.pushTokenEmpty,
               ]}
               testID="push_token_text"
+              selectable
             >
               {push.pushToken || 'No push token available'}
             </Text>
@@ -64,6 +66,12 @@ export function PushSection() {
             title="Set Push Token"
             testID="push_set_token_button"
             onPress={push.handleSetPushToken}
+          />
+          <ActionButton
+            title="Copy Push Token"
+            testID="push_copy_token_button"
+            onPress={() => Clipboard.setString(push.pushToken)}
+            disabled={!push.pushToken}
           />
           {Platform.OS === 'ios' && push.pushNotificationsEnabled && (
             <ProfileTextField
