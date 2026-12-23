@@ -183,6 +183,11 @@ export function HomeScreen() {
           <SectionHeader title={section.title} />
         )}
         stickySectionHeadersEnabled={false}
+        // With the default ("never"), the first tap while the software keyboard
+        // is up only dismisses it, so tapping a "Set" button right after typing
+        // is swallowed and nothing reaches the SDK. "handled" lets the button
+        // receive the tap while still dismissing the keyboard on other taps.
+        keyboardShouldPersistTaps="handled"
       />
       <CompanyIdModal
         visible={settingsVisible}
