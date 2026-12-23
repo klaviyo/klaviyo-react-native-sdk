@@ -1,5 +1,5 @@
 import Clipboard from '@react-native-clipboard/clipboard';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Text, TouchableOpacity, View } from 'react-native';
 
 import { usePush } from '../hooks/usePush';
 import { styles } from '../Styles';
@@ -46,11 +46,34 @@ export function PushSection() {
             />
           )}
           <View style={styles.pushTokenContainer}>
-            <Text style={styles.pushTokenLabel}>
-              {Platform.OS === 'ios'
-                ? 'APNs Push Token'
-                : 'Firebase Push Token'}
-            </Text>
+            <View style={styles.pushTokenHeader}>
+              <Text style={styles.pushTokenLabel}>
+                {Platform.OS === 'ios'
+                  ? 'APNs Push Token'
+                  : 'Firebase Push Token'}
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.pushTokenCopyButton,
+                  !push.pushToken && styles.pushTokenCopyButtonDisabled,
+                ]}
+                onPress={() => Clipboard.setString(push.pushToken)}
+                disabled={!push.pushToken}
+                testID="push_copy_token_button"
+                accessibilityRole="button"
+                accessibilityLabel="Copy push token"
+                accessibilityState={{ disabled: !push.pushToken }}
+              >
+                <Text
+                  style={[
+                    styles.pushTokenCopyText,
+                    !push.pushToken && styles.pushTokenCopyTextDisabled,
+                  ]}
+                >
+                  Copy
+                </Text>
+              </TouchableOpacity>
+            </View>
             <Text
               style={[
                 styles.pushTokenText,
@@ -66,12 +89,6 @@ export function PushSection() {
             title="Set Push Token"
             testID="push_set_token_button"
             onPress={push.handleSetPushToken}
-          />
-          <ActionButton
-            title="Copy Push Token"
-            testID="push_copy_token_button"
-            onPress={() => Clipboard.setString(push.pushToken)}
-            disabled={!push.pushToken}
           />
           {Platform.OS === 'ios' && push.pushNotificationsEnabled && (
             <ProfileTextField

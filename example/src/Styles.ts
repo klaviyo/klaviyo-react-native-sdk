@@ -231,7 +231,6 @@ export const styles = StyleSheet.create({
   pushTokenLabel: {
     ...typography.label,
     color: colors.secondaryText,
-    marginBottom: spacing.xs,
   },
   pushTokenText: {
     fontSize: 12, // Smaller for long tokens
@@ -241,6 +240,34 @@ export const styles = StyleSheet.create({
       android: 'monospace',
     }),
     lineHeight: 18,
+  },
+  // Aligns the label and the Copy capsule on a shared text baseline.
+  pushTokenHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
+  pushTokenCopyButton: {
+    // Negative margin keeps the capsule's padding from making the row taller.
+    marginVertical: -spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.activeButtonTint,
+  },
+  pushTokenCopyButtonDisabled: {
+    borderColor: colors.disabled,
+    backgroundColor: 'transparent',
+  },
+  pushTokenCopyText: {
+    ...typography.label,
+    color: colors.primary,
+  },
+  pushTokenCopyTextDisabled: {
+    color: colors.disabled,
   },
   pushTokenEmpty: {
     color: colors.placeholderText,
