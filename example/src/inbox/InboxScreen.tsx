@@ -466,7 +466,7 @@ function InboxBulkActions({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
   );
 }
 
-/** Share the text, so it can be copied from the share sheet. The example adds no clipboard module. */
+/** Share the text, so it can be copied from the share sheet. */
 function ShareButton({
   label,
   text,
