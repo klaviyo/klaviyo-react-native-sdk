@@ -565,6 +565,11 @@ In order to collect the APNs push token in your React Native code you need to:
 
 For Android token collection, there isn't any additional setup required on the native side. The above code should work as is.
 
+> **Note:** On iOS, `@react-native-firebase/messaging` returns the APNs token as uppercase hex, while the native iOS SDK
+> sends it as lowercase hex. You can pass the uppercase token to `Klaviyo.setPushToken(...)` as is, because Klaviyo
+> normalizes the case and both forms register the same token. Don't change the case of an Android FCM token, which is
+> case-sensitive.
+
 #### Native Token Collection
 
 Follow the platform-specific instructions below:
