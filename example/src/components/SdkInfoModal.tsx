@@ -14,8 +14,8 @@ interface SdkInfoModalProps {
   onClose: () => void;
 }
 
-// Share.share needs no native dependency; swap this one function for a
-// clipboard module if plain copy is ever preferred.
+// Opens the share sheet, which includes a Copy action. Swap this one function
+// for `Clipboard.setString` if a plain copy is preferred.
 const shareBuildInfo = (text: string) => {
   Share.share({ message: text }).catch(() => {});
 };

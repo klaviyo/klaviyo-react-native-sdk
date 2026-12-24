@@ -370,8 +370,14 @@ export const fetchAndSetPushToken = async (): Promise<string | null> => {
         : await messaging.getAPNSToken();
 
     if (deviceToken != null && deviceToken.length > 0) {
-      Klaviyo.setPushToken(deviceToken);
-      return deviceToken;
+      // React Native Firebase formats the APNs token as uppercase hex
+      // (`%02.2hhX`), while the native Klaviyo SDK sends it lowercase
+      // (`%02.2hhx`). Lowercase it on iOS so both paths register the same
+      // string. An Android FCM token is case-sensitive, so leave it alone.
+      const token =
+        Platform.OS === 'ios' ? deviceToken.toLowerCase() : deviceToken;
+      Klaviyo.setPushToken(token);
+      return token;
     }
     return null;
   } catch (error) {
