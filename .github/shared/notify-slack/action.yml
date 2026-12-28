@@ -11,7 +11,7 @@ inputs:
     required: false
     default: C08HFEC8W9W
   status:
-    description: "One of pending, success, failure, stopped, warning, info. Selects the emoji."
+    description: 'One of pending, success, failure, stopped, warning, info. Selects the emoji.'
     required: false
     default: info
   title:
@@ -22,7 +22,7 @@ inputs:
     required: false
     default: ''
   fields:
-    description: "Optional newline-separated `Label: value` lines, rendered as two-column fields. Values are shown as plain text."
+    description: 'Optional newline-separated `Label: value` lines, rendered as two-column fields. Values are shown as plain text.'
     required: false
     default: ''
   links:
