@@ -198,7 +198,7 @@ jobs:
           set -euo pipefail
 
           yarn install --no-immutable
-          yarn --cwd example install --no-immutable
+          (cd example && yarn install --no-immutable)
 
       - name: Install dependencies
         if: steps.ios_pin.outputs.kind == 'release'
