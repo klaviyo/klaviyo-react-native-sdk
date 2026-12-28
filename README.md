@@ -865,9 +865,11 @@ Note that after unregistering, the next call to `registerForInAppForms()` will b
 
 ### Personalized Forms Authentication
 
-> **Note:** Personalized Forms authentication requires native Android SDK `4.6.0` and iOS SDK `5.5.0` or later, and must be enabled for your Klaviyo account.
+> **Note:** Personalized Forms authentication requires native Android SDK `4.6.0` and iOS SDK `5.5.0` or later.
 
 Personalized In-App Forms show content from the signed-in user's Klaviyo profile. Your app proves who the user is with a JSON Web Token (JWT).
+
+To set up personalization, see [Set up authentication for dynamic content in forms](https://developers.klaviyo.com/en/docs/set_up_authentication_for_dynamic_content_in_forms) for the OAuth and token endpoint setup, and [How to add dynamic content to a form](https://help.klaviyo.com/hc/en-us/articles/60520185362971) for building the form.
 
 Set up an authenticated endpoint on your backend that mints a fresh JWT for the signed-in user. Keep the signing credentials on your server. The JWT must carry valid `iat` and `exp` claims and the user's matching `email` claim. Keep the SDK's profile identifiers in sync with the signed-in user (see [Identifying a Profile](#identifying-a-profile)).
 
