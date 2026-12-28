@@ -7,8 +7,8 @@ const MOCK_JWT_HEADER = { alg: 'HS256', typ: 'JWT' };
  * Placeholder signature segment. The SDK never verifies token signatures
  * client-side, so an unsigned mock token is fine for exercising the
  * auth-token provider flow. These mocks do not authenticate Personalized
- * Forms; real personalization requires a server-signed JWT with the signed-in
- * user's matching `email` claim.
+ * Forms; real personalization requires a client token that your backend gets
+ * from Klaviyo through OAuth token exchange for the signed-in user.
  */
 const DUMMY_SIGNATURE = 'klaviyo-example-app-mock-signature';
 
