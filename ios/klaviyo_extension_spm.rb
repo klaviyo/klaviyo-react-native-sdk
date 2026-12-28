@@ -45,7 +45,7 @@ end
 # Links one Swift package product into the extension target when `link` is true, and removes this product's link
 # otherwise. Each product is handled on its own, so linking or removing one never touches the other.
 def klaviyo_sync_extension_product(installer, extension_target_name, product, link:, unlink_reason:)
-  klaviyo_swift_version = "ccb42c9941e46621087fda7d3e8718de5fc3368b"
+  klaviyo_swift_version = "799b1b1eae8c841ac0ae21216affebcf664d250a"
   klaviyo_swift_requirement = { kind: "revision", revision: klaviyo_swift_version }
   # A GitHub URL, or an absolute path to a local klaviyo-swift-sdk checkout (internal dev only).
   klaviyo_swift_url = "https://github.com/klaviyo/klaviyo-swift-sdk.git"
