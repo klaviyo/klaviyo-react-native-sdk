@@ -28,6 +28,9 @@ export interface KlaviyoInterface
   /**
    * Initializes the Klaviyo SDK with the given API key.
    *
+   * If the key is empty or only whitespace, this logs an error and changes nothing: an earlier key
+   * stays in effect.
+   *
    * @param apiKey Your public API key
    */
   initialize(apiKey: string): void;
