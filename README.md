@@ -274,8 +274,6 @@ import { Klaviyo } from 'klaviyo-react-native-sdk';
 Klaviyo.initialize('YOUR_KLAVIYO_PUBLIC_API_KEY');
 ```
 
-If the API key is empty or only whitespace, `initialize` logs an error and changes nothing, so an earlier key stays in effect.
-
 ### Native Initialization
 
 Follow the native SDK instructions for initialization, and refer to the
