@@ -3,7 +3,7 @@ description: Marks and closes stale issues and pull requests that carry a MAGE f
 
 inputs:
   github-token:
-    description: Token with issues:write and pull-requests:write
+    description: Token with actions:write, issues:write and pull-requests:write
     required: false
     default: ${{ github.token }}
   operations-per-run:
