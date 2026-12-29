@@ -1,4 +1,5 @@
 import { isNonEmptyString } from './validation';
+import { logger } from './Logger';
 
 /**
  * Interface for the Klaviyo Forms API
@@ -188,7 +189,7 @@ export function parseFormLifecycleEvent(
     !isNonEmptyString(type) ||
     !FORM_LIFECYCLE_EVENT_TYPES.includes(type as FormLifecycleEventType)
   ) {
-    console.warn(
+    logger.warn(
       `[Klaviyo] Ignoring form lifecycle event with invalid type: ${JSON.stringify(type)}`
     );
     return null;
@@ -203,7 +204,7 @@ export function parseFormLifecycleEvent(
   }
 
   if (missingFields.length > 0) {
-    console.warn(
+    logger.warn(
       `[Klaviyo] Ignoring ${type} event: missing required field(s): ${missingFields.join(', ')}`
     );
     return null;

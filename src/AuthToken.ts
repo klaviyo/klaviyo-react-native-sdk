@@ -1,4 +1,5 @@
 import { isNonEmptyString } from './validation';
+import { logger } from './Logger';
 
 /**
  * Interface for the Klaviyo Auth Token API.
@@ -109,7 +110,7 @@ export function parseAuthTokenRequestedEvent(
   const { id } = data;
 
   if (!isNonEmptyString(id)) {
-    console.warn(
+    logger.warn(
       `[Klaviyo] Ignoring auth token request with invalid id: ${JSON.stringify(id)}`
     );
     return null;

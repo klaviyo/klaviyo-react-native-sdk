@@ -1,4 +1,5 @@
 import { isNonEmptyString } from './validation';
+import { logger } from './Logger';
 
 /**
  * The Mobile Inbox: the Klaviyo pushes this device has received, read from the native SDK's
@@ -670,7 +671,7 @@ export function toInboxError(error: unknown): InboxError {
 
   if (typeof rawCode === 'string' && rawCode.length > 0) {
     if (!KNOWN_INBOX_ERROR_CODES.includes(rawCode)) {
-      console.warn(
+      logger.warn(
         `[Klaviyo] Unrecognized inbox error code: ${rawCode}. This SDK may be older than the native module.`
       );
     }
@@ -1007,7 +1008,7 @@ function parseInboxActions(raw: unknown, messageId: string): InboxAction[] {
   }
 
   if (!Array.isArray(raw)) {
-    console.warn(
+    logger.warn(
       `[Klaviyo] Ignoring actions on inbox message ${messageId}: not an array`
     );
     return [];
@@ -1017,7 +1018,7 @@ function parseInboxActions(raw: unknown, messageId: string): InboxAction[] {
   raw.forEach((entry, index) => {
     const action = parseInboxAction(entry);
     if (action === null) {
-      console.warn(
+      logger.warn(
         `[Klaviyo] Ignoring invalid action at index ${index} on inbox message ${messageId}`
       );
       return;
@@ -1045,7 +1046,7 @@ function parseInboxStringMap(
   }
 
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    console.warn(
+    logger.warn(
       `[Klaviyo] Ignoring ${label} on inbox message ${messageId}: not an object`
     );
     return {};
@@ -1058,7 +1059,7 @@ function parseInboxStringMap(
     if (typeof value === 'string') {
       entries.push([key, value]);
     } else {
-      console.warn(
+      logger.warn(
         `[Klaviyo] Ignoring non-string ${label} value for key "${key}" on inbox message ${messageId}`
       );
     }
@@ -1169,7 +1170,7 @@ function parseInboxContent(
  */
 export function parseInboxMessage(raw: unknown): InboxMessage | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    console.warn('[Klaviyo] Ignoring inbox message that is not an object');
+    logger.warn('[Klaviyo] Ignoring inbox message that is not an object');
     return null;
   }
 
@@ -1193,7 +1194,7 @@ export function parseInboxMessage(raw: unknown): InboxMessage | null {
   }
 
   if (missingFields.length > 0) {
-    console.warn(
+    logger.warn(
       `[Klaviyo] Ignoring inbox message with missing or invalid field(s): ${missingFields.join(
         ', '
       )}`
@@ -1249,7 +1250,7 @@ function parseInboxMessageState(raw: unknown): InboxMessageState | null {
  */
 export function parseInboxPage(raw: unknown): InboxPage {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    console.warn('[Klaviyo] Ignoring inbox page that is not an object');
+    logger.warn('[Klaviyo] Ignoring inbox page that is not an object');
     return { messages: [] };
   }
 
@@ -1257,7 +1258,7 @@ export function parseInboxPage(raw: unknown): InboxPage {
   const rawMessages = Array.isArray(data.messages) ? data.messages : [];
 
   if (!Array.isArray(data.messages)) {
-    console.warn('[Klaviyo] Inbox page has no messages array');
+    logger.warn('[Klaviyo] Inbox page has no messages array');
   }
 
   const messages: InboxMessage[] = [];

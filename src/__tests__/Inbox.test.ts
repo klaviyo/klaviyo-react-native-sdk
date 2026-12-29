@@ -14,6 +14,7 @@ import {
   validateInboxStateUpdate,
   validateInboxTypesOptions,
 } from '../Inbox';
+import { setJsLoggingEnabled } from '../Logger';
 
 /** A list with a hole at index 0, which `some` and `every` skip over. */
 const sparseTypes: unknown[] = [];
@@ -1071,4 +1072,85 @@ describe('toInboxError', () => {
     expect(error).toBeInstanceOf(InboxError);
     expect(error).toBeInstanceOf(Error);
   });
+});
+
+describe('Inbox logging toggle', () => {
+  let consoleWarnSpy: jest.SpyInstance;
+
+  const loggingSites: [string, () => unknown][] = [
+    [
+      'an unrecognized error code',
+      () => toInboxError(Object.assign(new Error('x'), { code: 'NEW_CODE' })),
+    ],
+    [
+      'actions that are not an array',
+      () =>
+        parseInboxMessage(
+          validBridgedMessage({
+            content: validBridgedPushContent({ actions: 'nope' }),
+          })
+        ),
+    ],
+    [
+      'an invalid action',
+      () =>
+        parseInboxMessage(
+          validBridgedMessage({
+            content: validBridgedPushContent({ actions: [{ id: '' }] }),
+          })
+        ),
+    ],
+    [
+      'custom data that is not an object',
+      () =>
+        parseInboxMessage(
+          validBridgedMessage({
+            content: validBridgedPushContent({ customData: 'nope' }),
+          })
+        ),
+    ],
+    [
+      'a non-string custom data value',
+      () =>
+        parseInboxMessage(
+          validBridgedMessage({
+            content: validBridgedPushContent({ customData: { drop: 7 } }),
+          })
+        ),
+    ],
+    ['a message that is not an object', () => parseInboxMessage('nope')],
+    [
+      'a message with missing fields',
+      () => parseInboxMessage(validBridgedMessage({ id: undefined })),
+    ],
+    ['a page that is not an object', () => parseInboxPage('nope')],
+    ['a page without a messages array', () => parseInboxPage({ messages: 1 })],
+  ];
+
+  beforeEach(() => {
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+  });
+
+  afterEach(() => {
+    setJsLoggingEnabled(true);
+    consoleWarnSpy.mockRestore();
+  });
+
+  it.each(loggingSites)('warns for %s by default', (_label, trigger) => {
+    trigger();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(loggingSites)(
+    'is silent for %s when logging is off and warns again when on',
+    (_label, trigger) => {
+      setJsLoggingEnabled(false);
+      trigger();
+      expect(consoleWarnSpy).not.toHaveBeenCalled();
+
+      setJsLoggingEnabled(true);
+      trigger();
+      expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    }
+  );
 });
