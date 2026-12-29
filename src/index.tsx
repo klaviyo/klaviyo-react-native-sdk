@@ -121,6 +121,12 @@ let inboxChangeSubscription: { remove: () => void } | null = null;
  */
 export const Klaviyo: KlaviyoInterface = {
   initialize(apiKey: string): void {
+    if (!isNonEmptyString(apiKey)) {
+      console.error(
+        '[Klaviyo] Error: Ignored initialize because the API key is blank'
+      );
+      return;
+    }
     KlaviyoReactNativeSdk.initialize(apiKey);
   },
   setLoggingEnabled(enabled: boolean): void {

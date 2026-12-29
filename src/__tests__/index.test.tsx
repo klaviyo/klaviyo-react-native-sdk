@@ -153,6 +153,29 @@ describe('Klaviyo SDK', () => {
         NativeModules.KlaviyoReactNativeSdk.initialize
       ).toHaveBeenCalledTimes(1);
     });
+
+    it('should log an error and skip native for a blank API key', () => {
+      const nativeInitialize = NativeModules.KlaviyoReactNativeSdk.initialize;
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const message =
+        '[Klaviyo] Error: Ignored initialize because the API key is blank';
+
+      Klaviyo.initialize('');
+      Klaviyo.initialize(' \n\t');
+      expect(nativeInitialize).not.toHaveBeenCalled();
+      expect(consoleSpy.mock.calls).toEqual([[message], [message]]);
+
+      Klaviyo.initialize(' KEY ');
+      expect(nativeInitialize.mock.calls).toEqual([[' KEY ']]);
+      expect(consoleSpy).toHaveBeenCalledTimes(2);
+
+      Klaviyo.initialize('');
+      Klaviyo.initialize(' \n\t');
+      expect(nativeInitialize).toHaveBeenCalledTimes(1);
+      expect(consoleSpy).toHaveBeenCalledTimes(4);
+
+      consoleSpy.mockRestore();
+    });
   });
 
   describe('SDK logging', () => {
