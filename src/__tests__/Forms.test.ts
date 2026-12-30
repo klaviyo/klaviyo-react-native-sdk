@@ -1,4 +1,5 @@
 import { parseFormLifecycleEvent } from '../Forms';
+import { setJsLoggingEnabled } from '../Logger';
 
 describe('parseFormLifecycleEvent', () => {
   let consoleWarnSpy: jest.SpyInstance;
@@ -277,4 +278,43 @@ describe('parseFormLifecycleEvent', () => {
       expect(result).not.toBeNull();
     });
   });
+});
+
+describe('Forms logging toggle', () => {
+  let consoleWarnSpy: jest.SpyInstance;
+  const invalidTypeEvent = { type: 'nope', formId: 'a', formName: 'b' };
+  const missingFieldEvent = { type: 'formShown' };
+
+  beforeEach(() => {
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+  });
+
+  afterEach(() => {
+    setJsLoggingEnabled(true);
+    consoleWarnSpy.mockRestore();
+  });
+
+  it.each([
+    ['an invalid type', invalidTypeEvent],
+    ['missing fields', missingFieldEvent],
+  ])('warns for %s by default', (_label, event) => {
+    expect(parseFormLifecycleEvent(event)).toBeNull();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['an invalid type', invalidTypeEvent],
+    ['missing fields', missingFieldEvent],
+  ])(
+    'is silent for %s when logging is off and warns again when on',
+    (_label, event) => {
+      setJsLoggingEnabled(false);
+      expect(parseFormLifecycleEvent(event)).toBeNull();
+      expect(consoleWarnSpy).not.toHaveBeenCalled();
+
+      setJsLoggingEnabled(true);
+      expect(parseFormLifecycleEvent(event)).toBeNull();
+      expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    }
+  );
 });

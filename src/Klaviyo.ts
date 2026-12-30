@@ -28,8 +28,8 @@ export interface KlaviyoInterface
   /**
    * Initializes the Klaviyo SDK with the given API key.
    *
-   * If the key is empty or only whitespace, this logs an error and changes nothing: an earlier key
-   * stays in effect.
+   * If the key is empty or only whitespace, this logs an error (unless logging is disabled with
+   * `setLoggingEnabled`) and changes nothing: an earlier key stays in effect.
    *
    * @param apiKey Your public API key
    */
@@ -39,8 +39,11 @@ export interface KlaviyoInterface
    * Enable or disable all Klaviyo SDK logging at runtime.
    *
    * Logging is enabled by default. Disabling silences all log output from the
-   * native Klaviyo SDKs on both platforms; re-enabling restores the previous
-   * log verbosity.
+   * native Klaviyo SDKs on both platforms and from the SDK's JavaScript layer;
+   * re-enabling restores the previous log verbosity.
+   *
+   * When the SDK loads, its JavaScript layer adopts the setting native already
+   * holds. A later change made only in native code is not seen by JavaScript.
    *
    * Note: on iOS this does not affect logging from `KlaviyoSwiftExtension`,
    * which runs in a separate app extension process.

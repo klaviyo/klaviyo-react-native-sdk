@@ -44,6 +44,13 @@ import {
 } from './Inbox';
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import { isNonEmptyString } from './validation';
+import {
+  logger,
+  setJsLoggingEnabled,
+  syncLoggingEnabledFromNative,
+} from './Logger';
+
+syncLoggingEnabledFromNative();
 
 const FORMS_UNAVAILABLE_MESSAGE =
   'Klaviyo In-App Forms is not available. The KlaviyoForms module was not included in this build. ' +
@@ -61,7 +68,7 @@ const INBOX_UNAVAILABLE_MESSAGE =
 function isFormsAvailable(): boolean {
   const constants = KlaviyoReactNativeSdk.getConstants?.() ?? {};
   if (constants.FORMS_AVAILABLE === false) {
-    console.error(`[Klaviyo] ${FORMS_UNAVAILABLE_MESSAGE}`);
+    logger.error(`[Klaviyo] ${FORMS_UNAVAILABLE_MESSAGE}`);
     return false;
   }
   return true;
@@ -70,7 +77,7 @@ function isFormsAvailable(): boolean {
 function isLocationAvailable(): boolean {
   const constants = KlaviyoReactNativeSdk.getConstants?.() ?? {};
   if (constants.LOCATION_AVAILABLE === false) {
-    console.error(`[Klaviyo] ${LOCATION_UNAVAILABLE_MESSAGE}`);
+    logger.error(`[Klaviyo] ${LOCATION_UNAVAILABLE_MESSAGE}`);
     return false;
   }
   return true;
@@ -85,7 +92,7 @@ function isLocationAvailable(): boolean {
 function isInboxAvailable(): boolean {
   const constants = KlaviyoReactNativeSdk.getConstants?.() ?? {};
   if (constants.INBOX_AVAILABLE !== true) {
-    console.error(`[Klaviyo] ${INBOX_UNAVAILABLE_MESSAGE}`);
+    logger.error(`[Klaviyo] ${INBOX_UNAVAILABLE_MESSAGE}`);
     return false;
   }
   return true;
@@ -122,7 +129,7 @@ let inboxChangeSubscription: { remove: () => void } | null = null;
 export const Klaviyo: KlaviyoInterface = {
   initialize(apiKey: string): void {
     if (!isNonEmptyString(apiKey)) {
-      console.error(
+      logger.error(
         '[Klaviyo] Error: Ignored initialize because the API key is blank'
       );
       return;
@@ -130,6 +137,7 @@ export const Klaviyo: KlaviyoInterface = {
     KlaviyoReactNativeSdk.initialize(apiKey);
   },
   setLoggingEnabled(enabled: boolean): void {
+    setJsLoggingEnabled(enabled);
     KlaviyoReactNativeSdk.setLoggingEnabled(enabled);
   },
   isLoggingEnabled(callback: (enabled: boolean) => void): void {
@@ -165,7 +173,7 @@ export const Klaviyo: KlaviyoInterface = {
     if (KlaviyoReactNativeSdk.setBadgeCount) {
       KlaviyoReactNativeSdk.setBadgeCount(count);
     } else {
-      console.log('setBadgeCount is not available on this platform');
+      logger.log('setBadgeCount is not available on this platform');
     }
   },
   resetProfile(): void {
@@ -185,7 +193,7 @@ export const Klaviyo: KlaviyoInterface = {
     // here beats throwing mid-marshalling or handing native a malformed payload.
     const error = validateSubscription(subscription);
     if (error !== null) {
-      console.error(`[Klaviyo] Error: ${error}`);
+      logger.error(`[Klaviyo] Error: ${error}`);
       return;
     }
     KlaviyoReactNativeSdk.createSubscription(formatSubscription(subscription));
@@ -239,7 +247,7 @@ export const Klaviyo: KlaviyoInterface = {
    */
   handleUniversalTrackingLink(urlStr: string | null): boolean {
     if (!urlStr || urlStr.trim() === '') {
-      console.error('[Klaviyo] Error: Empty tracking link provided');
+      logger.error('[Klaviyo] Error: Empty tracking link provided');
       return false;
     }
 
@@ -248,7 +256,7 @@ export const Klaviyo: KlaviyoInterface = {
     const klaviyoTrackingLinkPattern = /^https:\/\/[^/]+\/u\/.*$/;
 
     if (!klaviyoTrackingLinkPattern.test(urlStr)) {
-      console.warn('[Klaviyo] Warning: Not a Klaviyo tracking link');
+      logger.warn('[Klaviyo] Warning: Not a Klaviyo tracking link');
       return false;
     }
 
@@ -336,7 +344,7 @@ export const Klaviyo: KlaviyoInterface = {
             return;
           }
           const { message, isConnectivityError } = classifyProviderError(error);
-          console.error(
+          logger.error(
             `[Klaviyo] Auth token provider failed for request ${event.id}: ${message}`
           );
           // Forward the connectivity flag so native can reconstitute a typed
@@ -568,7 +576,7 @@ export const Klaviyo: KlaviyoInterface = {
             } catch (error) {
               // One host handler throwing must not stop the others from being notified, and it
               // must not escape into the bridge's event dispatch.
-              console.error('[Klaviyo] Error in inbox change handler:', error);
+              logger.error('[Klaviyo] Error in inbox change handler:', error);
             }
           }
         }

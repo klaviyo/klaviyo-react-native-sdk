@@ -2,6 +2,7 @@ import {
   classifyProviderError,
   parseAuthTokenRequestedEvent,
 } from '../AuthToken';
+import { setJsLoggingEnabled } from '../Logger';
 
 describe('parseAuthTokenRequestedEvent', () => {
   let consoleWarnSpy: jest.SpyInstance;
@@ -165,5 +166,33 @@ describe('classifyProviderError', () => {
     expect(
       classifyProviderError(new Error('HTTP 500')).isConnectivityError
     ).toBe(false);
+  });
+});
+
+describe('AuthToken logging toggle', () => {
+  let consoleWarnSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+  });
+
+  afterEach(() => {
+    setJsLoggingEnabled(true);
+    consoleWarnSpy.mockRestore();
+  });
+
+  it('warns about an invalid request id by default', () => {
+    expect(parseAuthTokenRequestedEvent({ id: '' })).toBeNull();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('is silent when logging is off and warns again when on', () => {
+    setJsLoggingEnabled(false);
+    expect(parseAuthTokenRequestedEvent({ id: '' })).toBeNull();
+    expect(consoleWarnSpy).not.toHaveBeenCalled();
+
+    setJsLoggingEnabled(true);
+    expect(parseAuthTokenRequestedEvent({ id: '' })).toBeNull();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
   });
 });

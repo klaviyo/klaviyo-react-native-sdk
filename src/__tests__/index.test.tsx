@@ -2584,4 +2584,155 @@ describe('Klaviyo SDK', () => {
       }
     });
   });
+
+  describe('JavaScript logging toggle', () => {
+    const native = () => NativeModules.KlaviyoReactNativeSdk;
+    const flush = () => new Promise(process.nextTick);
+
+    const withConstants = (overrides: Record<string, unknown>) => {
+      const defaults = native().getConstants();
+      native().getConstants.mockReturnValue({ ...defaults, ...overrides });
+      return () => native().getConstants.mockReturnValue(defaults);
+    };
+
+    const sites: [string, 'error' | 'warn' | 'log', () => Promise<void>][] = [
+      [
+        'forms unavailable',
+        'error',
+        async () => {
+          const restore = withConstants({ FORMS_AVAILABLE: false });
+          Klaviyo.registerForInAppForms();
+          restore();
+        },
+      ],
+      [
+        'location unavailable',
+        'error',
+        async () => {
+          const restore = withConstants({ LOCATION_AVAILABLE: false });
+          Klaviyo.registerGeofencing();
+          restore();
+        },
+      ],
+      [
+        'inbox unavailable',
+        'error',
+        async () => {
+          const restore = withConstants({ INBOX_AVAILABLE: false });
+          await Klaviyo.fetchPage().catch(() => {});
+          restore();
+        },
+      ],
+      [
+        'blank API key',
+        'error',
+        async () => {
+          Klaviyo.initialize('');
+        },
+      ],
+      [
+        'badge count unavailable',
+        'log',
+        async () => {
+          const original = native().setBadgeCount;
+          delete native().setBadgeCount;
+          Klaviyo.setBadgeCount(1);
+          native().setBadgeCount = original;
+        },
+      ],
+      [
+        'invalid subscription',
+        'error',
+        async () => {
+          Klaviyo.createSubscription({} as any);
+        },
+      ],
+      [
+        'empty tracking link',
+        'error',
+        async () => {
+          Klaviyo.handleUniversalTrackingLink('');
+        },
+      ],
+      [
+        'non-Klaviyo tracking link',
+        'warn',
+        async () => {
+          Klaviyo.handleUniversalTrackingLink('https://example.com/path');
+        },
+      ],
+      [
+        'auth token provider failure',
+        'error',
+        async () => {
+          Klaviyo.registerAuthTokenProvider(() =>
+            Promise.reject(new Error('x'))
+          );
+          emitNativeEvent('klaviyo:authTokenRequested', { id: 'req-1' });
+          await flush();
+          Klaviyo.unregisterAuthTokenProvider();
+        },
+      ],
+      [
+        'inbox change handler error',
+        'error',
+        async () => {
+          const unsubscribe = Klaviyo.subscribe(() => {
+            throw new Error('handler blew up');
+          });
+          emitNativeEvent('klaviyo:inboxChanged');
+          unsubscribe();
+        },
+      ],
+    ];
+
+    let spies: Record<'error' | 'warn' | 'log', jest.SpyInstance>;
+
+    beforeEach(() => {
+      spies = {
+        error: jest.spyOn(console, 'error').mockImplementation(),
+        warn: jest.spyOn(console, 'warn').mockImplementation(),
+        log: jest.spyOn(console, 'log').mockImplementation(),
+      };
+    });
+
+    afterEach(() => {
+      Klaviyo.setLoggingEnabled(true);
+      Object.values(spies).forEach((spy) => spy.mockRestore());
+    });
+
+    it('logs by default', async () => {
+      for (const [, level, trigger] of sites) {
+        spies[level].mockClear();
+        await trigger();
+        expect(spies[level]).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('is silent at every site when logging is off and logs again when on', async () => {
+      Klaviyo.setLoggingEnabled(false);
+      for (const [, , trigger] of sites) {
+        await trigger();
+      }
+      expect(spies.error).not.toHaveBeenCalled();
+      expect(spies.warn).not.toHaveBeenCalled();
+      expect(spies.log).not.toHaveBeenCalled();
+
+      Klaviyo.setLoggingEnabled(true);
+      for (const [, level, trigger] of sites) {
+        spies[level].mockClear();
+        await trigger();
+        expect(spies[level]).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('still reaches native when logging is off', () => {
+      Klaviyo.setLoggingEnabled(false);
+      expect(native().setLoggingEnabled).toHaveBeenCalledWith(false);
+
+      Klaviyo.initialize('');
+      Klaviyo.initialize('KEY');
+      expect(native().initialize.mock.calls).toEqual([['KEY']]);
+    });
+  });
 });

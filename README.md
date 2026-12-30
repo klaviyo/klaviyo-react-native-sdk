@@ -1204,7 +1204,8 @@ await Klaviyo.trackMessageClick(message.id, { actionId: action.id });
 
 ## SDK Logging
 
-The SDK logs diagnostic information to the system console (Logcat on Android, unified logging on iOS).
+The SDK logs diagnostic information to the system console (Logcat on Android, unified logging on iOS) and, from its
+JavaScript layer, to the JavaScript console.
 Logging is enabled by default. To silence all Klaviyo SDK log output at runtime, or turn it back on:
 
 ```typescript
@@ -1221,6 +1222,8 @@ Klaviyo.isLoggingEnabled((enabled: boolean) => {
   console.log(`Klaviyo SDK logging enabled: ${enabled}`);
 });
 ```
+
+Use `Klaviyo.setLoggingEnabled` rather than native code to change this at runtime, because the JavaScript layer does not see later native changes.
 
 Platform notes:
 
