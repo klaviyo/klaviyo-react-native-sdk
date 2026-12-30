@@ -1223,13 +1223,7 @@ Klaviyo.isLoggingEnabled((enabled: boolean) => {
 });
 ```
 
-Notes:
-
-- **JavaScript logging**: `setLoggingEnabled` silences the SDK's JavaScript console messages as well as the native logs.
-  When the SDK loads, it adopts the setting native already holds, so a level set in the Android manifest, or a setting
-  that survives a JavaScript reload, carries over. A later change made only in native code is not seen by the
-  JavaScript layer; use `Klaviyo.setLoggingEnabled` to change it. Errors the SDK throws, such as when the native module
-  is not linked, are exceptions rather than log output and are not silenced.
+Use `Klaviyo.setLoggingEnabled` rather than native code to change this at runtime, because the JavaScript layer does not see later native changes.
 
 Platform notes:
 
