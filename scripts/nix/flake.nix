@@ -12,8 +12,7 @@
       devShells.x86_64-linux.default = pkgs.mkShellNoCC {
         packages = with pkgs; [
           curl
-          nodejs_22
-          (yarn.override { nodejs = nodejs_22; })
+          (writeShellScriptBin "yarn" ''exec node ${yarn}/libexec/yarn/bin/yarn.js "$@"'')
           unzip
         ];
 
@@ -30,10 +29,14 @@
           export ANDROID_HOME="''${ANDROID_HOME:-$KLAVIYO_TOOLS_DIR/android-sdk}"
           unset ANDROID_SDK_ROOT
 
-          if bash ${./setup-android.sh} "platform-tools" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" &&
+          repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+          android_version() { sed -n "s/^ *$1 *= *\"\{0,1\}\([0-9][0-9.]*\).*/\1/p" "$repo_root/example/android/build.gradle"; }
+
+          if node_bin="$(bash ${./setup-node.sh} "$repo_root/.nvmrc")" &&
+            bash ${./setup-android.sh} "platform-tools" "platforms;android-$(android_version compileSdkVersion)" "build-tools;$(android_version buildToolsVersion)" "ndk;$(android_version ndkVersion)" &&
             bash ${./setup-linters.sh}; then
             export JAVA_HOME="$KLAVIYO_TOOLS_DIR/jdk"
-            export PATH="$KLAVIYO_TOOLS_DIR/ktlint-1.1.0:$KLAVIYO_TOOLS_DIR/bin:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+            export PATH="$node_bin:$KLAVIYO_TOOLS_DIR/ktlint-1.1.0:$KLAVIYO_TOOLS_DIR/bin:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
             if ! sha256sum --check --status node_modules/.nix-yarn-lock 2>/dev/null; then
               if yarn install --immutable >&2; then
                 sha256sum yarn.lock > node_modules/.nix-yarn-lock
@@ -44,6 +47,7 @@
           else
             export NIX_FLAKE_SHELLHOOK_FAILED=1
           fi
+          unset -f android_version
         '';
       };
     };
