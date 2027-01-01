@@ -51,6 +51,9 @@ analytics tracking, push notifications, and in-app forms in React Native applica
 
 #### Building and Testing
 
+On Linux x86_64, run build and test commands through the Nix dev shell from the repo root, e.g.
+`nix develop path:scripts/nix --command yarn test`.
+
 ```bash
 # Install dependencies
 yarn install
