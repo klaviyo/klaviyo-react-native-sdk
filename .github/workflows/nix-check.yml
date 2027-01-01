@@ -1,0 +1,89 @@
+name: nix-check
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/nix/**'
+      - '.github/workflows/nix-check.yml'
+      - '.nvmrc'
+      - '.yarnrc.yml'
+      - 'package.json'
+      - 'example/android/build.gradle'
+  push:
+    branches:
+      - 'ci/nix-check/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nix-check:
+    name: Nix dev shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: ''
+      ANDROID_SDK_ROOT: ''
+      ANDROID_NDK_HOME: ''
+      ANDROID_NDK_ROOT: ''
+      JAVA_HOME: ''
+      NIX_CONFIG: experimental-features = nix-command flakes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/lib/jvm /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - name: Install Nix
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSfL https://nixos.org/nix/install -o "$RUNNER_TEMP/install-nix"
+          sh "$RUNNER_TEMP/install-nix" --no-daemon --yes --no-channel-add
+          echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
+
+      - name: Enter the dev shell
+        run: nix develop path:scripts/nix -c bash -c 'test -z "${NIX_FLAKE_SHELLHOOK_FAILED:-}"'
+
+      - name: Check shell versions against the repo
+        shell: nix develop path:scripts/nix -c bash -euo pipefail {0}
+        run: |
+          ext() { sed -n "s/^ *$1 *= *\"\{0,1\}\([0-9][0-9.]*\).*/\1/p" example/android/build.gradle; }
+          want_node="$(tr -d 'v[:space:]' < .nvmrc)"
+          have_node="$(node --version)"
+          have_node="${have_node#v}"
+          echo "node: .nvmrc $want_node, shell $have_node"
+          test "${have_node%%.*}" = "${want_node%%.*}"
+          [ "$have_node" = "$want_node" ] || echo "::warning::shell node $have_node differs from .nvmrc $want_node"
+          test "$(yarn --version)" = "$(node -p "require('./package.json').packageManager.split('@')[1]")"
+          platform="$ANDROID_HOME/platforms/android-$(ext compileSdkVersion)"
+          test -d "$platform" || test -d "$platform.0"
+          test -d "$ANDROID_HOME/build-tools/$(ext buildToolsVersion)"
+          test -d "$ANDROID_HOME/ndk/$(ext ndkVersion)"
+          echo "yarn $(yarn --version), compileSdk $(ext compileSdkVersion), buildTools $(ext buildToolsVersion), ndk $(ext ndkVersion)"
+          java -version
+
+      - name: Lint
+        run: nix develop path:scripts/nix -c yarn lint
+
+      - name: Typecheck
+        run: nix develop path:scripts/nix -c yarn typecheck
+
+      - name: Unit tests
+        run: nix develop path:scripts/nix -c yarn test --maxWorkers=2 --coverage
+
+      - name: Build package
+        run: nix develop path:scripts/nix -c yarn prepare
+
+      - name: Validate TypeScript types
+        run: nix develop path:scripts/nix -c yarn attw
+
+      - name: Build example for Android
+        run: nix develop path:scripts/nix -c yarn turbo run build:android
